@@ -4,6 +4,16 @@
 
 ### Added
 
+- **`themes validate` checks the token contract, not just ~20 names.** New checks, derived from the
+  built CSS so they keep up as components are added (`lib/theme-css-audit.js`):
+  - **Errors:** raw Sass (`$var`, `#{…}`) left in a custom-property value; a mode or colour variant
+    declared in `theme.json` whose class (`modeCssClass` / `variantCssClass`) is not in the CSS;
+    `theme.json` not matching its `$schema` (pack-added `manifestVersion` / `checksums` ignored).
+  - **Warnings:** a `--pc-`/`--pa-`/`--base-` token read with no fallback that nothing defines (the
+    declaration is dropped); a `--pc-`/`--pa-` token the theme's SCSS sets that nothing reads (renamed
+    or removed token); a `fonts.files` family with no `@font-face`.
+  - New dependency: `ajv` (schema check).
+
 - **`--lucide` support for the Phoenix template.** Pairs with keen_pure_admin 1.3's `<.icon>` dispatcher + `:icon_callback` config: the generated app ships ~27 Lucide outline SVGs under `priv/static/assets/icons/lucide/`, an `<App>Web.Icons` module that pattern-matches `lucide-X` names into `<img src="/assets/icons/lucide/X.svg">`, and `icon_callback: {<App>Web.Icons, :render}` wired in `config.exs`. Inline `__ICON:name__` and sidebar `icon=` attrs both render as `lucide-X` strings, routed through `<.icon>`.
   - New `lucideKebabMap` in `lib/create/icons.js` mirrors the heroicons-curated canonical set, mapping to current upstream Lucide filenames (`pen-to-square` → `square-pen`, `house` → `house`, etc.). Decoupled from `lucideMap` (Svelte component names) so the Svelte path is untouched.
   - `resolveIconMarkup` and `resolveIconAttr` are now tech-aware for Lucide — Elixir gets `lucide-X` strings, Svelte keeps PascalCase component names.
@@ -11,6 +21,11 @@
 
 ### Changed
 
+- **`themes validate` / `themes lint` follow the pure-css 2.0 token names.** Validate required
+  `--pc-accent[-hover]` and `--pc-color-{1-9}` — names pure-css 2.0 renamed to `--pc-primary[-hover]`
+  and `--pc-palette-{1-9}` — so every 2.0 theme failed with 3 false errors. Lint reads the same new
+  names plus `--pc-on-palette-N-text-color`, and splits colour variants on `.pa-color-*` (the class
+  themes declare in `variantCssClass`) instead of `.pc-color-*`.
 - **`resolveIconMarkup` Font-Awesome branch emits `<.faicon name="X" />` for Phoenix templates** instead of raw `<i class="fa-solid fa-X"></i>`. Renders identically (a `<.icon name="fa-…">` attr also routes through `<.faicon>` via the smart dispatcher), but inline `__ICON:name__` substitutions now flow through the same component path as sidebar / button icon-attr usage — single FA code path. Svelte templates keep the raw `<i class>` emission (HEEx component syntax is invalid there). Tech is detected from `ctx.recipe?.technology`; new optional 4th arg on `resolveIconMarkup`.
 
 ## [1.3.4] - 2026-05-12

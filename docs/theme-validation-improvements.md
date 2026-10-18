@@ -37,40 +37,19 @@ the CLI**. So broad contrast coverage only happens when run by hand.
   mapped `:root`/`.pc-mode-light → light`, `.pc-mode-dark → dark`. Verified on
   the `dark` theme: clean 513 KB light / 21 KB dark split.
 
+- **#2 — token-completeness check** (`lib/theme-css-audit.js`, wired into
+  `theme-validate.js`). Unresolved tokens (bare `var()`, never defined) and dead
+  overrides (a `--pc-`/`--pa-` token the theme's own SCSS sets that nothing reads) as
+  warnings; raw Sass in custom-property values, declared mode/variant classes
+  missing from the CSS, and the `theme.json` `$schema` check as errors. First run
+  found `--pc-text-color` (core split-button menu items, fixed → `-1`) and 8 dead
+  `--pc-multiselect-*` in cafeindustrial (removed). The "25 tokens leaning on
+  fallbacks" are fine by design — only *bare* references count.
+- **pure-css 2.0 renames:** validate/lint read `--pc-primary`, `--pc-palette-N`,
+  `--pc-on-palette-N-text-color`; lint's variant split keys on `.pa-color-*` (the
+  class themes declare), not `.pc-color-*`.
+
 ## Planned
-
-### #2 — token-completeness check in `validate`
-
-**Goal:** replace the hand-maintained ~11-var `required` list with a check that
-derives the *consumed* token set from the compiled framework and flags tokens a
-theme never resolves — per mode. This is the check that would have caught the
-FOUC class of bug, and it scales automatically as components are added (no list
-to maintain).
-
-**Approach:**
-- From the built theme CSS, extract the set of tokens **referenced** via
-  `var(--pc-…/--pa-…/--base-…)` and the set **defined** (`--x:`), reusing the
-  same parsing as `contrast-audit`/`lint`.
-- A referenced token is "resolved" if it's either defined in-theme (in `:root`
-  or the relevant mode block) **or** every `var()` reference to it supplies an
-  inline fallback (`var(--x, <fallback>)`). Tokens with no definition *and* a
-  bare reference somewhere are the real risk.
-- Report per mode (light/dark): tokens referenced-but-unresolved.
-
-**Decision — hard fail vs. warn:** start as a **`validate` warning**, not a
-hard fail. On `corporate` there are currently **25 referenced-but-never-defined
-tokens** that lean purely on inline `var(…, fallback)` (range slider, KPI cell,
-splitter structural defaults — mostly legitimate). Hard-failing would break
-every theme until those 25 are triaged. Ship as a warning, triage the list,
-then consider promoting genuinely-required tokens to hard failures.
-
-**Triage note — two suspicious tokens** surfaced in the 25:
-- `--pc-text-color` (no numeric suffix — likely a typo for `--pc-text-color-1`)
-- `--pc-text-color-3`
-
-  Both are *referenced by the framework* but *not defined by themes*; confirm
-  whether they have inline fallbacks everywhere they're used, and whether the
-  reference itself is a bug in core/pure-css. This check would surface them.
 
 ### #3 — fold `contrast-audit.mjs` into `themes lint`
 
