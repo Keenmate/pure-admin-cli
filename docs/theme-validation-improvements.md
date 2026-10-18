@@ -45,7 +45,7 @@ the CLI**. So broad contrast coverage only happens when run by hand.
   found `--pc-text-color` (core split-button menu items, fixed → `-1`) and 8 dead
   `--pc-multiselect-*` in cafeindustrial (removed). The "25 tokens leaning on
   fallbacks" are fine by design — only *bare* references count.
-- **pure-css 2.0 renames:** validate/lint read `--pc-primary`, `--pc-palette-N`,
+- **pure-css 2.0 renames:** validate/lint read `--pc-primary-color`, `--pc-palette-N`,
   `--pc-on-palette-N-text-color`; lint's variant split keys on `.pa-color-*` (the
   class themes declare), not `.pc-color-*`.
 

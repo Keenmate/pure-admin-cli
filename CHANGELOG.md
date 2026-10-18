@@ -21,6 +21,8 @@
 
 ### Changed
 
+- **Validate requires `--pc-primary-color` / `--pc-primary-color-hover`** and lint reads
+  `--pc-primary-color`, following the pure-css 2.0.0-rc02 rename of the `--pc-*` role colours.
 - **`themes validate` / `themes lint` follow the pure-css 2.0 token names.** Validate required
   `--pc-accent[-hover]` and `--pc-color-{1-9}` — names pure-css 2.0 renamed to `--pc-primary[-hover]`
   and `--pc-palette-{1-9}` — so every 2.0 theme failed with 3 false errors. Lint reads the same new
