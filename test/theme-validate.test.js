@@ -30,6 +30,14 @@ describe('auditThemeCss', () => {
     assert.deepStrictEqual(auditThemeCss({ css, themeDir: dir, theme }).unresolvedTokens, ['--pc-text-color']);
   });
 
+  it('treats a token defined only inside @media print as undefined on screen', () => {
+    const { dir, theme } = makeTheme();
+    const css = '.hint { color: var(--pc-text-color-3); } @media print { .sheet { --pc-text-color-3: #555; } .x { color: var(--pc-print-only); } }';
+    assert.deepStrictEqual(auditThemeCss({ css, themeDir: dir, theme }).unresolvedTokens, ['--pc-text-color-3']);
+    const fixed = ':root { --pc-text-color-3: #999; } ' + css;
+    assert.deepStrictEqual(auditThemeCss({ css: fixed, themeDir: dir, theme }).unresolvedTokens, []);
+  });
+
   it('flags a --pc-/--pa- override the theme sets but nothing reads', () => {
     const { dir, theme } = makeTheme({
       scss: ':root {\n  --pc-multiselect-pill-bg: red;\n  --pa-card-bg: blue;\n  --base-main-bg: #fff;\n  // --pa-commented-out: 1;\n}\n',
