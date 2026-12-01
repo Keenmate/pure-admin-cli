@@ -186,3 +186,106 @@ describe('CLI', () => {
     }
   });
 });
+
+// ── Exit codes and user-config safety ──
+// Each test runs the CLI with HOME pointed at a temp dir, so the real
+// ~/.pureadmin.json is never read or written.
+const { spawnSync } = require('child_process');
+const fs = require('fs');
+const os = require('os');
+const { after } = require('node:test');
+
+const sandboxes = [];
+after(() => { for (const dir of sandboxes) fs.rmSync(dir, { recursive: true, force: true }); });
+
+function runInSandbox(args, { files = {} } = {}) {
+  const sandbox = fs.mkdtempSync(path.join(os.tmpdir(), 'pureadmin-cli-'));
+  sandboxes.push(sandbox);
+  const home = path.join(sandbox, 'home');
+  const workDir = path.join(sandbox, 'work');
+  fs.mkdirSync(home);
+  fs.mkdirSync(workDir);
+  for (const [relativePath, content] of Object.entries(files)) {
+    const filePath = path.join(sandbox, relativePath);
+    fs.mkdirSync(path.dirname(filePath), { recursive: true });
+    fs.writeFileSync(filePath, content);
+  }
+  const result = spawnSync('node', [CLI, ...args], {
+    cwd: workDir,
+    encoding: 'utf-8',
+    timeout: 10000,
+    env: { ...process.env, HOME: home, USERPROFILE: home, PUREADMIN_URL: 'http://127.0.0.1:1' },
+  });
+  return { ...result, sandbox, home, workDir };
+}
+
+describe('exit codes', () => {
+  it('a failing command exits 1', () => {
+    const { status, stderr } = runInSandbox(['profiles', 'bogus']);
+    assert.strictEqual(status, 1);
+    assert.match(stderr, /Unknown profiles subcommand: bogus/);
+  });
+
+  it('a missing profile exits 1', () => {
+    const { status, stderr } = runInSandbox(['profiles', 'show', 'nope']);
+    assert.strictEqual(status, 1);
+    assert.match(stderr, /Profile "nope" not found/);
+  });
+
+  it('a missing preset exits 1', () => {
+    const { status } = runInSandbox(['presets', 'show', 'nope']);
+    assert.strictEqual(status, 1);
+  });
+
+  it('a successful command exits 0', () => {
+    const { status } = runInSandbox(['profiles', 'list']);
+    assert.strictEqual(status, 0);
+  });
+
+  it('an unreachable server exits 1', () => {
+    const { status } = runInSandbox(['themes', 'versions', 'foo']);
+    assert.strictEqual(status, 1);
+  });
+});
+
+describe('malformed ~/.pureadmin.json', () => {
+  const malformed = '{ "companies": { "acme": { "name": "Acme" } }, oops';
+
+  it('profiles delete fails and leaves the file untouched', () => {
+    const { status, stderr, home } = runInSandbox(['profiles', 'delete', 'acme'], {
+      files: { 'home/.pureadmin.json': malformed },
+    });
+    assert.strictEqual(status, 1);
+    assert.match(stderr, /Cannot parse .*\.pureadmin\.json/);
+    assert.strictEqual(fs.readFileSync(path.join(home, '.pureadmin.json'), 'utf-8'), malformed);
+  });
+
+  it('presets delete fails and leaves the file untouched', () => {
+    const { status, home } = runInSandbox(['presets', 'delete', 'x'], {
+      files: { 'home/.pureadmin.json': malformed },
+    });
+    assert.strictEqual(status, 1);
+    assert.strictEqual(fs.readFileSync(path.join(home, '.pureadmin.json'), 'utf-8'), malformed);
+  });
+});
+
+describe('create — unknown flags', () => {
+  const minimalTemplate = {
+    'template/template.json': JSON.stringify({
+      id: 'mini', version: '1.0.0',
+      features: { profilePanel: { cli: '--profile-panel' } },
+    }),
+    'template/template/README.md': '# __APP_NAME__\n',
+  };
+
+  it('a typo fails before anything is written', () => {
+    const { status, stderr, workDir } = runInSandbox(
+      ['create', 'my-app', '--template-path', '../template', '--no-install', '--profil-panel'],
+      { files: minimalTemplate },
+    );
+    assert.strictEqual(status, 1, stderr);
+    assert.match(stderr, /unknown flag\(s\): --profil-panel/);
+    assert.match(stderr, /supports: --profile-panel/);
+    assert.deepStrictEqual(fs.readdirSync(workDir), [], 'no app directory should be created');
+  });
+});

@@ -30,6 +30,30 @@
   themes declare in `variantCssClass`) instead of `.pc-color-*`.
 - **`resolveIconMarkup` Font-Awesome branch emits `<.faicon name="X" />` for Phoenix templates** instead of raw `<i class="fa-solid fa-X"></i>`. Renders identically (a `<.icon name="fa-…">` attr also routes through `<.faicon>` via the smart dispatcher), but inline `__ICON:name__` substitutions now flow through the same component path as sidebar / button icon-attr usage — single FA code path. Svelte templates keep the raw `<i class>` emission (HEEx component syntax is invalid there). Tech is detected from `ctx.recipe?.technology`; new optional 4th arg on `resolveIconMarkup`.
 
+### Fixed — failures are reported, and exit non-zero
+
+- **Every failure exited 0.** `bin/pureadmin.js` forced `process.exit(0)` after `main()`, overriding
+  the error exit code, so scripts and CI could not detect a failed run. Errors now exit 1.
+- **A malformed `~/.pureadmin.json` could be wiped.** The create wizard and `profiles` / `presets`
+  read a file they couldn't parse as `{}` and then saved over it, losing companies, workspaces and
+  presets. They now stop with `Cannot parse …/.pureadmin.json` and leave the file alone. The
+  read/save code lives in one place (`getUserConfig` / `saveUserConfig` in `lib/config.js`).
+- **`profiles` / `presets` usage errors and "not found" exit 1** instead of printing and exiting 0.
+- **The wizard swallowed `create` validation errors** (e.g. a bad `--default-mode`) and still printed
+  "Done!". `create` now throws them; both the CLI and the wizard report them.
+- **Unknown `create` flags are rejected before anything is written.** The check ran after scaffolding
+  and copying, so a typo (`--profil-panel`) left a half-created app behind.
+- **`create` no longer says "App created!" when install failed.** A failed package install or theme
+  download is listed under "App created, but incomplete", `<pm> install` is added to the next steps,
+  and the command exits 1.
+- **`themes build` reported "Built N theme(s)" after a sass failure** (or a missing SCSS file), and
+  `themes pack` then packed the stale `dist/` CSS. Build failures now stop the build and pack.
+- **`templates pack` hid pack errors unless `--verbose`**, and `templates publish` went on to upload.
+  The error is always shown, and publish stops.
+- **`themes publish` / `templates publish` counted a 200 response with an unreadable body as
+  "updated".** It now counts as failed. Failures show the HTTP status, and upload errors are shown
+  without `--verbose`.
+
 ## [1.3.4] - 2026-05-12
 
 ### Fixed — `--llm` reference and `help` output inconsistencies

@@ -12,4 +12,6 @@
 
 const { main } = require('../lib/cli');
 
-main().then(() => process.exit(0));
+// Explicit exit closes lingering handles (keep-alive sockets, prompts);
+// no argument, so the exit code main() set via process.exitCode survives.
+main().then(() => process.exit());
