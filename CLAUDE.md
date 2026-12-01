@@ -107,6 +107,12 @@ Templates use `__ICON:name__` placeholders. The CLI resolves based on `--font-aw
 4. `pureadmin.json` — project config (checked in)
 5. `~/.pureadmin.json` — user defaults
 
+API keys differ: `--api-key` > the resolved target's `apiKey` (from any config file) > `PUREADMIN_API_KEY` > top-level `apiKey`. The search for project files walks up from cwd and stops at HOME.
+
+## Tests
+
+`make test` runs `test/*.test.js`. Tests that exercise a command spawn the real binary (`test/support/cli-sandbox.js` → `runCli`) in a sandbox whose HOME contains the working dir, against an in-process stub server (`startStubServer`) — never pureadmin.io or your real `~/.pureadmin.json`. `docs/feature-matrix.md` records which promised behaviours a test would catch breaking; update its row when you add or change a behaviour, and only mark a row ✅ after seeing the test fail with the code broken.
+
 ## Dependencies
 
 - `@clack/prompts` — interactive wizard (ESM, loaded via dynamic import)

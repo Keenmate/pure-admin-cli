@@ -1,5 +1,5 @@
 // Tests for the token-contract checks in `themes validate`
-// (lib/theme-css-audit.js + checkThemePackage). Each case builds a minimal
+// (theme-css-checks.js + checkThemePackage). Each case builds a minimal
 // theme in a temp dir and asserts the check fires on the broken input and
 // stays quiet on the fixed one.
 

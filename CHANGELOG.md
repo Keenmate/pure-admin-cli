@@ -100,6 +100,11 @@
 - The downloaded template's temp folder is removed also when `create` fails.
 - Theme names/versions for the generated app fall back to defaults only when pureadmin.io can't be
   reached; other errors are reported.
+- **An unknown `--company` or `--preset` is an error** listing the available names. It was ignored,
+  so a typo built the app without that company's branding or the preset's settings.
+- **The create wizard stops on server errors.** It treated every failure to load templates and themes
+  (a 5xx, or a server too old for this CLI) as "no templates" and exited 0. Only an unreachable server
+  falls back now, and no templates is an error (exit 1).
 
 ### Changed — template helper API names (old names still work)
 
@@ -108,6 +113,39 @@
   `resolveHeroicons` (were `resolveFA` / `resolveHero`), and `ctx.themes` (was `ctx.themesData`).
 - The old names remain as **deprecated aliases** — templates written for 1.3 work unchanged. They will
   be removed in a later release. Templates using the new names need CLI ≥ 1.4.0.
+
+### Fixed — found by the test-coverage review
+
+- **A stalled server hung the CLI forever.** The `timeout` / `downloadTimeout` settings (default 10 s /
+  30 s) only raised an event; the request is now aborted and the command fails with "timed out".
+- **A successful publish could report `failed (HTTP 100)`.** curl prints an interim
+  `HTTP/1.1 100 Continue` before the real response for larger uploads, and it was read as the status.
+- **Outside a project, the config search reached your home folder** and took `~/.pureadmin.json` as
+  the project's `.pureadmin.json` — so `themes add` run anywhere under your home folder could write
+  `pureadmin.json` and `pureadmin.lock.json` there. The search now stops at the home folder.
+- **`themes validate` / `themes lint` reported a malformed `theme.json` as a bare SyntaxError**; they
+  now say `Cannot parse <file>`, like the other commands.
+- **`create` removed only the first `data-pa` block of a disabled feature in a file**; it removes all
+  of them.
+- **A template ZIP that could not be extracted left its temp files behind**; they are removed, and the
+  error names the template.
+- **Workspace detection matched string prefixes**, so `C:/Git/KMX` counted as inside the workspace
+  `C:/Git/KM`. It matches whole folders now.
+- **`themes build` in a single-theme folder ran sass on a missing SCSS file** and failed with sass's
+  raw output; it reports "SCSS not found".
+- **`--llm` omitted `--heroicons`, `--no-icons`, `--default-mode`, `--default-variant`** and the
+  global `--help` / `--version` / `--verbose` flags; it lists them, and the exit codes.
+
+### Internal — tests
+
+- Tests run the real binary against an in-process stub pureadmin.io (`test/support/cli-sandbox.js`),
+  in a sandbox whose home folder contains the working folder, so they never read your real
+  `~/.pureadmin.json`. New coverage: `themes add` / `install` / `update` / `ci`, `create` from a
+  template ZIP (fallbacks, failures, exit codes, the template contract aliases), publish end to end with
+  curl, config precedence with conflicting values, and theme / template ZIPs checked the way the
+  server's integrity check does. Every new test was seen to fail with the code broken on purpose.
+- `docs/feature-matrix.md` (not published): one row per promised behaviour and whether a test would
+  catch it breaking.
 
 ### Internal — layout and naming (Bliss Framework)
 
@@ -126,7 +164,7 @@
 - `themes install` / `create` share `features/themes/themes-manager.installThemes` (no more
   `process.chdir`); build/pack/publish go through `theme-packaging-manager` and
   `templates-packaging-manager`.
-- Arguments are parsed from the flag definitions in `lib/commands.js` (was a hard-coded list).
+- Arguments are parsed from the flag definitions in `lib/command-definitions.js` (was a hard-coded list).
 
 ### Internal — shared providers and helpers
 

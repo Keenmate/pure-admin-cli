@@ -61,17 +61,23 @@ pureadmin create my-app --company keenmate --preset full
 | `--name <name>` | Custom display name |
 | `--themes <list>` | Comma-separated theme slugs |
 | `--theme <slug>` | Default theme |
-| `--font-awesome` | FontAwesome 6 icons (default) |
-| `--lucide` | Lucide icons (Svelte components) |
+| `--font-awesome` | FontAwesome 6 icons |
+| `--lucide` | Lucide icons (Svelte components; Phoenix: bundled SVGs) |
+| `--heroicons` | Heroicons (Phoenix templates) |
 | `--fluent-ui` | Fluent UI icons |
+| `--no-icons` | No icons at all |
 | `--profile-panel` | User profile panel |
 | `--settings-panel` | Theme switcher panel |
 | `--company <id>` | Company profile from `~/.pureadmin.json` |
 | `--preset <name>` | Feature/page preset |
+| `--default-mode <mode>` | Initial color mode: `light`, `dark` or `auto` (default) |
+| `--default-variant <id>` | Initial color variant of the default theme |
 | `--no-install` | Skip dependency installation |
 | `--no-build` | Skip initial build |
 | `--no-makefile` | Skip Makefile |
 | `--verbose` | Debug output |
+
+Without an icon flag, the template's default icon provider is used (none if it declares no default). An unknown `--company` or `--preset` is an error.
 
 Package manager is auto-detected (pnpm > bun > npm).
 
@@ -90,18 +96,21 @@ pureadmin themes add express --offline  # Add and commit to repo
 pureadmin themes add audi --path ../pure-admin-themes/audi  # Local-dev override (writes to .pureadmin.json by default)
 pureadmin themes install                # Install themes from declarations + lock; resolves any not yet locked (default dev/setup verb; like npm install)
 pureadmin themes update                 # Bump declared themes to latest compatible with pure-admin-core (like npm update)
-pureadmin themes ci                     # Strict reproduce — fail if declarations/lock out of sync (CI use; like npm ci)
+pureadmin themes ci                     # Strict reproduce — fail if a declared theme isn't locked (CI use; like npm ci)
 pureadmin themes init my-theme          # Scaffold a new theme project
 pureadmin themes build                  # Compile SCSS to CSS
 pureadmin themes pack                   # Package into ZIP
 pureadmin themes publish                # Pack + upload to pureadmin.io
-pureadmin themes validate               # Check CSS quality
+pureadmin themes validate               # Correctness checks (tokens, assets, manifest); exits 1 on errors
+pureadmin themes lint                   # Quality advice (contrast, hardcoded values); never fails
 ```
 
 ### templates — Browse and publish templates
 
 ```bash
 pureadmin templates list                # List available templates from API
+pureadmin templates show svelte-spa     # Show template details
+pureadmin templates validate            # Check manifest and checksums before publishing
 pureadmin templates pack                # Package into ZIP
 pureadmin templates publish             # Pack + upload to pureadmin.io
 ```
@@ -133,11 +142,11 @@ JSON files at three levels for global config, plus a project-local lockfile. Mod
 | `pureadmin.lock.json` | **Resolutions**: resolved version + content_sha + fetched_at per theme. Tool-managed. | Yes |
 | `.pureadmin.json` | **Per-developer overrides**: personal local `path`, dev API keys, etc. | No (gitignore) |
 
-CLI flags (`--server`, `--api-key`) and env vars (`PUREADMIN_URL`, `PUREADMIN_API_KEY`) override all config files.
+CLI flags (`--server`, `--api-key`) and env vars (`PUREADMIN_URL`, `PUREADMIN_API_KEY`) override all config files — except that a target's `apiKey` in a config file wins over `PUREADMIN_API_KEY` (see [API key resolution](#api-key-resolution)). A malformed config file stops the command with `Cannot parse <file>`. The search for `pureadmin.json` / `.pureadmin.json` walks up from the current folder and stops at your home folder.
 
 ### pureadmin.json (declarations)
 
-Checked into the repo. **Never modified by `themes update`** — only by explicit `themes add` / `themes remove`. So `git diff pureadmin.json` always shows intent changes only:
+Checked into the repo. **Never modified by `themes install`, `update` or `ci`** — only by `themes add` (and by you). So `git diff pureadmin.json` always shows intent changes only:
 
 ```json
 {
@@ -186,7 +195,7 @@ Gitignored. Merges on top of `pureadmin.json` — use for personal local-path ov
 }
 ```
 
-Your personal `path` overrides the team's `pureadmin.json` declaration for `audi`. **Crucially, no automated command (`install`, `update`, `ci`) writes your override into `pureadmin.json`** — that file stays pristine. Only your own `pureadmin.lock.json` records the resolved version under your local source path.
+Your personal `path` overrides the team's `pureadmin.json` declaration for `audi`. **Crucially, no automated command (`install`, `update`, `ci`) writes your override into `pureadmin.json`** — that file stays pristine. Your override never reaches `pureadmin.lock.json` either: the lock records only what `pureadmin.json` declares, so CI and your teammates reproduce the build without it.
 
 ### Three install verbs (mirror npm)
 
@@ -198,7 +207,7 @@ Your personal `path` overrides the team's `pureadmin.json` declaration for `audi
 | **Source of truth** | Declarations + lock | Declarations | Lock |
 | **Resolves fresh from API?** | Only for declared themes not in lock | Always (every declared theme) | Never |
 | **Writes lockfile?** | Yes, when something resolved fresh | Yes, every run | Never |
-| **Fails if lock out of sync?** | No (resolves missing entries) | No (rewrites lock) | Yes (with hint to run `install`) |
+| **Fails if a declared theme isn't locked?** | No (resolves it) | No (rewrites lock) | Yes (with hint to run `install`) |
 
 All three pass the project's `@keenmate/pure-admin-core` version (auto-detected from `package.json` or `assets/package.json` for Phoenix) to the API as `?core_version=X` so themes resolve to compatible versions.
 
@@ -237,8 +246,10 @@ Used by `themes publish` and `templates publish`. Resolved in this order; first 
 
 1. **`--api-key <key>`** flag on the command line.
 2. **The resolved target's `apiKey`** — comes from a `targets.<name>.apiKey` block in any of the three JSON files (most-local file wins on conflict). The target name is set by `--server <name>` or `defaultTarget` in your config.
-3. **Top-level `apiKey`** — same three JSON files, deepest one wins. So you can put an `apiKey` at the root of `~/.pureadmin.json` for a global default, or in `./.pureadmin.json` for a project-specific override.
-4. **`PUREADMIN_API_KEY` env var** — fallback for CI environments that don't want to commit a config file.
+3. **`PUREADMIN_API_KEY` env var** — for CI environments that don't want to commit a config file.
+4. **Top-level `apiKey`** — same three JSON files, deepest one wins. So you can put an `apiKey` at the root of `~/.pureadmin.json` for a global default, or in `./.pureadmin.json` for a project-specific override.
+
+With no key from any of these, publish stops before packing anything.
 
 **Where to put your apiKey in practice:**
 

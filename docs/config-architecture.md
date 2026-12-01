@@ -112,7 +112,7 @@ Walks: `~/.pureadmin.json` → walks up from `cwd` looking for the first directo
 
 Returns a single flat object with everything deep-merged, deeper-priority files winning.
 
-Used by `cli.js` (for `resolveTarget`, `setBaseUrl`, `setTimeouts`, `setExtractor`, `setFsVerbose`) and by every command that reads top-level config (`templates`, `theme-publish`, `profiles`, `create`, `create-interactive`).
+Used by `cli.js` (for `resolveTarget`, `setBaseUrl`, `setTimeouts`, `setExtractor`, `setFsVerbose`) and by every command that reads top-level config (`themes publish`, `templates publish`, `create` and its wizard). `profiles` and `presets` read only `~/.pureadmin.json` (`getUserConfig`).
 
 **Important:** `getMergedConfig` does NOT read `pureadmin.lock.json` — the lockfile is only for theme-resolution metadata, not for global settings. If you ever decide to put non-theme metadata in the lockfile, this needs to be revisited.
 
