@@ -147,3 +147,35 @@ describe('resolveIconProvider', () => {
     assert.strictEqual(r.provider, 'none');
   });
 });
+
+describe('icon markup per provider and technology', () => {
+  const { resolveIconMarkup, resolveIconAttr } = require('../lib/features/apps/icon-mappers');
+
+  it('__ICON:name__ markup', () => {
+    const cases = [
+      ['font-awesome', 'svelte', '<i class="fa-solid fa-rocket"></i>'],
+      ['font-awesome', 'elixir', '<.faicon name="rocket" />'],
+      ['lucide', 'svelte', '<Rocket size={18} />'],
+      ['lucide', 'elixir', '<.icon name="lucide-rocket" class="size-5" />'],
+      ['heroicons', 'elixir', '<.heroicon name="rocket-launch" class="size-5" />'],
+      ['none', 'svelte', ''],
+    ];
+    for (const [provider, technology, expected] of cases) {
+      assert.strictEqual(resolveIconMarkup('rocket', provider, new Map(), technology), expected, `${provider} / ${technology}`);
+    }
+  });
+
+  it('Lucide on Svelte records the component for the import pass', () => {
+    const used = new Map();
+    resolveIconMarkup('rocket', 'lucide', used, 'svelte');
+    assert.deepStrictEqual([...used], [['Rocket', 'rocket']]);
+  });
+
+  it('attribute values for sidebar / profile items', () => {
+    assert.strictEqual(resolveIconAttr('rocket', 'font-awesome'), 'fa-solid fa-rocket');
+    assert.strictEqual(resolveIconAttr('rocket', 'heroicons'), 'hero-rocket-launch');
+    assert.strictEqual(resolveIconAttr('rocket', 'lucide'), 'Rocket');
+    assert.strictEqual(resolveIconAttr('rocket', 'lucide', 'elixir'), 'lucide-rocket');
+    assert.strictEqual(resolveIconAttr('rocket', 'none'), '');
+  });
+});
