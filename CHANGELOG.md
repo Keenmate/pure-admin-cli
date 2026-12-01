@@ -5,7 +5,7 @@
 ### Added
 
 - **`themes validate` checks the token contract, not just ~20 names.** New checks, derived from the
-  built CSS so they keep up as components are added (`lib/theme-css-audit.js`):
+  built CSS so they keep up as components are added (`lib/features/themes/theme-css-checks.js`):
   - **Errors:** raw Sass (`$var`, `#{…}`) left in a custom-property value; a mode or colour variant
     declared in `theme.json` whose class (`modeCssClass` / `variantCssClass`) is not in the CSS;
     `theme.json` not matching its `$schema` (pack-added `manifestVersion` / `checksums` ignored).
@@ -15,9 +15,9 @@
   - New dependency: `ajv` (schema check).
 
 - **`--lucide` support for the Phoenix template.** Pairs with keen_pure_admin 1.3's `<.icon>` dispatcher + `:icon_callback` config: the generated app ships ~27 Lucide outline SVGs under `priv/static/assets/icons/lucide/`, an `<App>Web.Icons` module that pattern-matches `lucide-X` names into `<img src="/assets/icons/lucide/X.svg">`, and `icon_callback: {<App>Web.Icons, :render}` wired in `config.exs`. Inline `__ICON:name__` and sidebar `icon=` attrs both render as `lucide-X` strings, routed through `<.icon>`.
-  - New `lucideKebabMap` in `lib/create/icons.js` mirrors the heroicons-curated canonical set, mapping to current upstream Lucide filenames (`pen-to-square` → `square-pen`, `house` → `house`, etc.). Decoupled from `lucideMap` (Svelte component names) so the Svelte path is untouched.
+  - New `LUCIDE_ICON_FILES` in `lib/features/apps/icon-mappers.js` mirrors the heroicons-curated canonical set, mapping to current upstream Lucide filenames (`pen-to-square` → `square-pen`, `house` → `house`, etc.). Decoupled from `LUCIDE_COMPONENTS` (Svelte component names) so the Svelte path is untouched.
   - `resolveIconMarkup` and `resolveIconAttr` are now tech-aware for Lucide — Elixir gets `lucide-X` strings, Svelte keeps PascalCase component names.
-  - New synthetic feature flags `lucide` and `heroicons` (alongside existing `font-awesome`) in `lib/commands/create.js`, so recipe steps can gate provider-specific scaffold with `{ if: "lucide" }` / `{ unless: "lucide" }`.
+  - New synthetic feature flags `lucide` and `heroicons` (alongside existing `font-awesome`) in `lib/features/apps/apps-manager.js`, so recipe steps can gate provider-specific scaffold with `{ if: "lucide" }` / `{ unless: "lucide" }`.
 
 ### Changed
 
@@ -37,7 +37,7 @@
 - **A malformed `~/.pureadmin.json` could be wiped.** The create wizard and `profiles` / `presets`
   read a file they couldn't parse as `{}` and then saved over it, losing companies, workspaces and
   presets. They now stop with `Cannot parse …/.pureadmin.json` and leave the file alone. The
-  read/save code lives in one place (`getUserConfig` / `saveUserConfig` in `lib/config.js`).
+  read/save code lives in one place (`getUserConfig` / `saveUserConfig` in `lib/shared/providers/config-provider.js`).
 - **`profiles` / `presets` usage errors and "not found" exit 1** instead of printing and exiting 0.
 - **The wizard swallowed `create` validation errors** (e.g. a bad `--default-mode`) and still printed
   "Done!". `create` now throws them; both the CLI and the wizard report them.
