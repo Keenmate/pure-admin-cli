@@ -1,41 +1,42 @@
 const { describe, it } = require('node:test');
 const assert = require('node:assert');
 
-const { recordResponse, getCliVersion, _compareVersions } = require('../lib/version-check');
-const { parseCurlIncluded } = require('../lib/helpers/upload');
+const { recordResponse } = require('../lib/version-check');
+const { compareVersions } = require('../lib/shared/helpers/version-helpers');
+const { parseCurlIncluded } = require('../lib/shared/providers/uploads-provider');
 
-describe('version-check._compareVersions', () => {
+describe('compareVersions', () => {
   it('orders simple semvers', () => {
-    assert.strictEqual(_compareVersions('1.0.0', '1.0.0'), 0);
-    assert.strictEqual(_compareVersions('1.0.0', '1.0.1'), -1);
-    assert.strictEqual(_compareVersions('1.0.1', '1.0.0'), 1);
-    assert.strictEqual(_compareVersions('1.2.0', '1.10.0'), -1);
+    assert.strictEqual(compareVersions('1.0.0', '1.0.0'), 0);
+    assert.strictEqual(compareVersions('1.0.0', '1.0.1'), -1);
+    assert.strictEqual(compareVersions('1.0.1', '1.0.0'), 1);
+    assert.strictEqual(compareVersions('1.2.0', '1.10.0'), -1);
   });
 
   it('treats x/* as wildcard segments', () => {
     // Within 1.2.* range — any patch matches the bound
-    assert.strictEqual(_compareVersions('1.2.0', '1.2.x'), 0);
-    assert.strictEqual(_compareVersions('1.2.5', '1.2.x'), 0);
-    assert.strictEqual(_compareVersions('1.2.99', '1.2.x'), 0);
+    assert.strictEqual(compareVersions('1.2.0', '1.2.x'), 0);
+    assert.strictEqual(compareVersions('1.2.5', '1.2.x'), 0);
+    assert.strictEqual(compareVersions('1.2.99', '1.2.x'), 0);
     // Outside 1.2.* — major/minor still compare strictly
-    assert.strictEqual(_compareVersions('1.3.0', '1.2.x'), 1);
-    assert.strictEqual(_compareVersions('1.1.0', '1.2.x'), -1);
+    assert.strictEqual(compareVersions('1.3.0', '1.2.x'), 1);
+    assert.strictEqual(compareVersions('1.1.0', '1.2.x'), -1);
     // Wider wildcard — any 1.* version
-    assert.strictEqual(_compareVersions('1.5.7', '1.x.x'), 0);
-    assert.strictEqual(_compareVersions('2.0.0', '1.x.x'), 1);
+    assert.strictEqual(compareVersions('1.5.7', '1.x.x'), 0);
+    assert.strictEqual(compareVersions('2.0.0', '1.x.x'), 1);
     // Asterisk syntax is also recognized
-    assert.strictEqual(_compareVersions('1.2.5', '1.2.*'), 0);
+    assert.strictEqual(compareVersions('1.2.5', '1.2.*'), 0);
     // Symmetric — wildcard on the left side works the same
-    assert.strictEqual(_compareVersions('1.2.x', '1.2.5'), 0);
+    assert.strictEqual(compareVersions('1.2.x', '1.2.5'), 0);
   });
 
   it('strips prerelease for comparison', () => {
-    assert.strictEqual(_compareVersions('1.0.0-rc1', '1.0.0'), 0);
+    assert.strictEqual(compareVersions('1.0.0-rc1', '1.0.0'), 0);
   });
 
   it('treats missing/garbage as 0', () => {
-    assert.strictEqual(_compareVersions('', '0.0.0'), 0);
-    assert.strictEqual(_compareVersions(undefined, '0.0.0'), 0);
+    assert.strictEqual(compareVersions('', '0.0.0'), 0);
+    assert.strictEqual(compareVersions(undefined, '0.0.0'), 0);
   });
 });
 
@@ -75,14 +76,6 @@ describe('version-check.recordResponse', () => {
         'x-pureadmin-cli-max-compat': '999.0.0',
       })
     );
-  });
-});
-
-describe('version-check.getCliVersion', () => {
-  it('returns a non-empty version string from package.json', () => {
-    const v = getCliVersion();
-    assert.ok(typeof v === 'string' && v.length > 0);
-    assert.match(v, /^\d+\.\d+/);
   });
 });
 

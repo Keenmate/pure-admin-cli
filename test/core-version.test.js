@@ -4,7 +4,8 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 
-const { detectCoreVersion, stripRangePrefix } = require('../lib/helpers/core-version');
+const { detectCoreVersion } = require('../lib/helpers/core-version');
+const { stripRangePrefix } = require('../lib/shared/helpers/version-helpers');
 
 function withTempProject(layout, fn) {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'pa-corever-'));
