@@ -95,3 +95,42 @@ describe('buildScaffoldFlags', () => {
     assert.strictEqual(buildScaffoldFlags(features, enabled), '--database postgres');
   });
 });
+
+describe('processTemplatePoints', () => {
+  const fs = require('fs');
+  const os = require('os');
+  const path = require('path');
+  const { processTemplatePoints } = require('../lib/create/features');
+  const silentReporter = { line() {}, partial() {}, error() {}, detail() {}, isVerbose: false };
+
+  it('removes the marked blocks of disabled features only', () => {
+    const appDir = fs.mkdtempSync(path.join(os.tmpdir(), 'pureadmin-points-'));
+    try {
+      const filePath = path.join(appDir, 'Layout.svelte');
+      fs.writeFileSync(filePath, [
+        '<main>',
+        '<!-- data-pa="profile-panel" -->',
+        '<ProfilePanel />',
+        '<!-- /data-pa="profile-panel" -->',
+        '<!-- data-pa="settings-panel" -->',
+        '<SettingsPanel />',
+        '<!-- /data-pa="settings-panel" -->',
+        '</main>',
+      ].join('\n'));
+      processTemplatePoints({
+        appDir,
+        features: {
+          profilePanel: { points: ['profile-panel'] },
+          settingsPanel: { points: ['settings-panel'] },
+        },
+        enabledFeatures: { profilePanel: false, settingsPanel: true },
+        reporter: silentReporter,
+      });
+      const content = fs.readFileSync(filePath, 'utf-8');
+      assert.ok(!content.includes('ProfilePanel'), 'disabled feature block removed');
+      assert.ok(content.includes('<SettingsPanel />'), 'enabled feature block kept');
+    } finally {
+      fs.rmSync(appDir, { recursive: true, force: true });
+    }
+  });
+});
