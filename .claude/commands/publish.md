@@ -1,0 +1,256 @@
+---
+description: Prepare @keenmate/pureadmin for npm publish — bump version, finalize CHANGELOG/README, test, verify the package, commit
+argument-hint: rc|release|patch|minor|major
+---
+
+# /publish — prepare an npm release of @keenmate/pureadmin
+
+You are preparing this package for `npm publish`. **Do not run `npm publish`** — the user logs in and publishes manually.
+
+This command follows the canonical `/publish` structure defined in the BlissFramework component guidelines at
+`web-components/publish-command.md`. Sections marked **[canonical]** are byte-identical across every
+component's `/publish`; sections marked **[per-repo]** are customized for this repo's layout, build, and tests.
+
+## Argument [canonical]
+
+The release type: **$ARGUMENTS**
+
+Must be one of:
+
+- `rc` — ship the WIP rc as-is. The topmost CHANGELOG heading (e.g. `## [1.4.0-rc01] - 2026-06-18`) gets ` [PUBLISHED]` appended.
+- `release` — promote a WIP rc to a final release. `X.Y.Z-rcN` → `X.Y.Z`. CHANGELOG heading is renamed to match the new version.
+- `patch` — SemVer patch bump. Drops any `-rc` suffix.
+- `minor` — SemVer minor bump. Drops `-rc`. Resets patch.
+- `major` — SemVer major bump. Drops `-rc`. Resets minor and patch.
+
+If missing or invalid, stop and ask the user which one to use (don't guess).
+
+## Repo layout [per-repo]
+
+Single-package repo, everything at root. The CLI is **not a component** — plain CommonJS, published as written — so
+there is no build step, no `dist/`, no Custom Elements Manifest:
+
+- **`./package.json`** — `version` field is the source of truth. `TOOL_VERSION` (`lib/shared/providers/config-provider.js`) is read from it at runtime — there is no generated version file to bump.
+- **`./CHANGELOG.md`** — at the root. Topmost `## [X.Y.Z] - YYYY-MM-DD` heading **without** the `[PUBLISHED]` marker is the WIP section.
+- **`./README.md`** — at the root. Carries `## What's New in vX.Y.Z` sections near the top (one per release, the **two most recent** retained).
+- **`./release-notes/`** — per-version upgrade guides (`release-notes/NEW_VERSION.md`); created on the first release that needs one.
+- **`./bin/pureadmin.js`** — the `pureadmin` bin.
+- **`./lib/`** — the CLI: `cli.js`, `command-definitions.js`, `help.js`, `features/{apps,themes,templates,profiles}/`, `shared/{providers,helpers}/` (see `CLAUDE.md` → "Repository Structure").
+- **`./templates/`** — bundled recipe + template files (the offline fallback for `create`), published with the package.
+- **`./test/`** — node:test unit tests. **Not published.**
+- **`./docs/`** — maintainer docs (config architecture, plans). **Not published.**
+- The end-to-end harness lives in a sibling repo, `../pure-admin-templates-tests` — it drives this checkout's `bin/pureadmin.js` (override with `PUREADMIN_CLI`).
+
+## CHANGELOG convention in this repo [canonical]
+
+There is **no `## [Unreleased]` section**. The WIP section is the topmost `## [X.Y.Z] - YYYY-MM-DD` heading without a `[PUBLISHED]` tag. Already-released sections carry `[PUBLISHED]` at the end of their heading:
+
+```
+## [1.4.0-rc01] - 2026-06-18                  ← WIP, the one you're shipping
+### Added
+- ...
+
+## [1.3.4] - 2026-06-09 [PUBLISHED]
+### Added
+- ...
+```
+
+Publishing the WIP section means **appending ` [PUBLISHED]`** to its heading — exact format: `## [X.Y.Z] - YYYY-MM-DD [PUBLISHED]`. The next development cycle creates a fresh `## [next-version] - <date>` heading on its first CHANGELOG edit.
+
+Historical drift in this repo, **not** retro-fixed by this flow: `## [1.3.4]`, `## [1.3.1]` and `## [1.3.0]` are on npm but their headings miss the `[PUBLISHED]` tag; `## [1.1.0]` carries a legacy `[UNPUBLISHED]` marker. Before this command was regenerated (2026-12) the repo used an `## [Unreleased]` accumulator — if the topmost section is still `## [Unreleased]`, stop and ask the user which version it is for, then rename it to `## [<that version>] - <today>` as the WIP heading before continuing.
+
+## Resolve versions [canonical]
+
+Read `./package.json` `version` as `CURRENT_VERSION`.
+Read the topmost `## [X.Y.Z...]` heading from `./CHANGELOG.md` as `WIP_VERSION` (the version the latest WIP section is tagged for).
+
+Compute `NEW_VERSION`:
+
+| Argument | Logic |
+|---|---|
+| `rc` | If `CURRENT_VERSION` matches `X.Y.Z-rcN`, `NEW_VERSION = CURRENT_VERSION` (no bump — we're shipping what's already in package.json). If `CURRENT_VERSION` is not an rc, stop and ask the user (they probably wanted `release`/`patch`/etc.). |
+| `release` | If `CURRENT_VERSION` matches `X.Y.Z-rcN`, `NEW_VERSION = X.Y.Z`. Otherwise stop. |
+| `patch` | Strip any `-rcN`, then bump patch. |
+| `minor` | Strip any `-rcN`, then bump minor, reset patch. |
+| `major` | Strip any `-rcN`, then bump major, reset minor and patch. |
+
+If `WIP_VERSION` ≠ `NEW_VERSION` (e.g. the WIP is `X.Y.Z-rcN` but the user asked for `release`), the CHANGELOG heading rename in step 3 also re-tags the section to `NEW_VERSION` — call this out in the report so the user notices.
+
+## Steps (in order)
+
+### 1. Sanity checks [canonical]
+
+- Run `git status`. The repo intentionally keeps `.claude/`, `test/node_modules/`, the generated-app leftovers in `test/` (`test/src/`, `test/README.md`, …) and the `test-*/` / `tmp-*/` folders at the root untracked — those are fine. If there are **other** uncommitted changes that aren't `CHANGELOG.md`, `README.md`, or `package.json`, list them and ask the user before continuing. (Typical case: substantive source changes belonging in this release that haven't been committed yet — confirm they're intended for this version before bumping.)
+- **Verify the new version isn't already on npm.** Run `npm view @keenmate/pureadmin@<NEW_VERSION> version 2>/dev/null` — if it returns the version string, that version is already published and **stop**: bumping over it would fail at publish time and pollute the commit.
+- **Verify the registry hasn't drifted past you.** Run `npm view @keenmate/pureadmin version` to fetch the latest published version on the `latest` tag; if it's higher than `NEW_VERSION` (e.g. someone shipped from another machine, or there's a registry-vs-local mismatch from before the [PUBLISHED] convention landed), warn the user and ask before continuing.
+- Confirm the WIP CHANGELOG section has at least one bullet of substantive content under `### Added`, `### Changed`, `### Removed`, `### Fixed`, or `### Internal`. If empty, stop — there's nothing meaningful to release.
+- Confirm `./README.md` has a `## What's New in vWIP_VERSION` section. If it's missing, draft one from the CHANGELOG and present it to the user for approval before continuing:
+  - Read the WIP CHANGELOG section, distill it to 5–8 scannable bullets covering the Added/Changed themes (paraphrase, don't copy CHANGELOG bullets verbatim — those are exhaustive; What's New is the highlight reel). Pure internal refactors and Fixed-only entries don't need coverage, though headline bug fixes worth advertising are worth a bullet.
+  - **Follow the canonical "What's New" format** defined in the BlissFramework component guidelines (`web-components/readme-structure.md` → "`## What's New in vX.Y.Z` — canonical format"). Auto-check **C-RS-16** in `readme-structure.checks.sh` enforces it. Concretely:
+    - **Heading:** `## What's New in vNEW_VERSION` — lowercase `v`, no backticks around the version, no date.
+    - **Each bullet:** `- **<area or component> — <one-line headline>** — <engineer-level prose, 3–8 sentences>`. Bold-wrapped lead phrase, then a true em-dash (` — `, U+2014 with surrounding spaces), then a prose body explaining *what changed*, *why* (regression history / motivation), *what surface is affected* (concrete component / prop / file names listed inline), and *the mechanism* (the technique used). Plain hyphens or en-dashes fail the check.
+    - **No `### ` sub-headings** inside a What's New section — no `### Added` / `### Fixed` lifted from the CHANGELOG. It's a flat bullet list.
+    - **Reference implementation:** the `## What's New in v1.3.3` / `v1.3.2` sections at the top of `svelte-fluentui/README.md` are the canonical shape — mirror that voice and structure.
+  - Show the user the proposed draft as plain markdown in your reply. Ask whether to (a) insert as-is, (b) edit, or (c) abort so they can write it themselves.
+  - Only proceed past step 1 once the user approves the draft (or supplies their own). On approval, insert the section directly above the current top `## What's New in vX.Y.Z` heading in `./README.md`, then continue.
+  - Do not silently insert the draft without confirmation — release highlights are a writing call and the user owns the voice.
+- Confirm `./release-notes/NEW_VERSION.md` exists. Every rc, minor and major ships one, and so does a patch whose WIP CHANGELOG section has an `Added`, `Changed`, `Removed` or `Security` entry; a patch with only `Fixed` / `Internal` entries may skip it (`web-components/release-notes.md` → "Which versions get notes") — ask the user whether to write one. If it's missing and required, draft it and present it to the user for approval before continuing, exactly as for What's New:
+  - **Follow the canonical template** in the BlissFramework component guidelines (`web-components/release-notes.md` → "The template"); `release-notes.checks.sh` (C-RN-1 … C-RN-9) enforces the shape. Header (title, `**Released:**` status line, baseline paragraph, absolute CHANGELOG link) → Contents → Requirements → Upgrade checklist (`- [ ]` items grouped by audience, each linking its details) → Breaking changes → Behaviour changes → New features → New API → Visible changes without a migration → Fixes → Documentation → Internal; drop empty optional sections.
+  - **Baseline:** the last version on npm (`npm view @keenmate/pureadmin versions`) — except for `release` (a final after rcs), whose notes are a **consolidated guide from the previous final**, written fresh, linking the rc notes. Fold in any version that never reached npm and say so.
+  - Draft from the CHANGELOG sections between the baseline and `NEW_VERSION`: every Removed / breaking Changed entry gets a Breaking-changes `###` **and** an Upgrade-checklist item.
+  - Show the draft, ask (a) insert as-is, (b) edit, or (c) abort; write the file only on approval.
+- **Template contract (per-repo).** If the WIP section renames anything templates use (`ctx.*` fields, `helpers.*` functions, `prepare` / `prepareLate` / `operations` — see `CLAUDE.md` → "Template contract"), confirm the old name is still exported as a deprecated alias. A rename without an alias breaks every published template for users of this version; stop and report.
+
+### 2. Bump version (if needed) [canonical]
+
+If `NEW_VERSION` ≠ `CURRENT_VERSION`, edit `./package.json` and change `"version": "CURRENT_VERSION"` to `"version": "NEW_VERSION"`.
+
+For `rc` arg this is normally a no-op — version was bumped earlier in the development cycle.
+
+In the same `files` array, the release-notes entry is `"release-notes/NEW_VERSION.md"` — only the notes of the version being published ship (C-RN-8). Replace the previous version's entry (or a whole-folder `"release-notes"`); drop the entry when this version has no notes file.
+
+### 3. Finalize CHANGELOG [canonical]
+
+In `./CHANGELOG.md`:
+
+- If `WIP_VERSION` ≠ `NEW_VERSION` (e.g. promoting `X.Y.Z-rcN` → `X.Y.Z`), rename the WIP heading from `## [WIP_VERSION] - <date>` to `## [NEW_VERSION] - <today>` (today's date from system context).
+- If `WIP_VERSION` == `NEW_VERSION`, leave the bracketed version alone but update the date to today **if** the existing date is stale (more than a few days old). The WIP date is usually whatever day the section was opened; refresh it so the changelog reflects the actual ship date.
+- In either case, **append ` [PUBLISHED]`** to the heading so it reads exactly: `## [NEW_VERSION] - YYYY-MM-DD [PUBLISHED]`.
+- Leave all bullet content untouched.
+- **Do not** create an empty new WIP section — the next dev cycle's first CHANGELOG edit will create one.
+
+### 4. Update README "What's New" — only if version changed [canonical]
+
+In `./README.md`:
+
+- If the existing `## What's New in vWIP_VERSION` section's version differs from `NEW_VERSION` (e.g. promoting `X.Y.Z-rcN` → `X.Y.Z`), rename its heading to `## What's New in vNEW_VERSION`. (No content rewrites — the text was already curated for this release.)
+- Then count the `## What's New in vX.Y.Z` headings. If there are more than **two**, delete the oldest ones so only the **two most recent** remain (the just-finalized one plus the one before it).
+
+For `rc` arg this is normally a no-op on the heading itself — only trims if someone left an extra-old section behind.
+
+Each What's New section opens with its upgrade-guide line (`Upgrade guide: the [NEW_VERSION release notes](release-notes/NEW_VERSION.md); …`); add it if missing. When a section is trimmed, move its release-notes link to the front of the `Earlier releases:` line below the retained sections.
+
+### 5. Validate README reflects the release [canonical]
+
+Read both the finalized CHANGELOG section and the matching `What's New in vNEW_VERSION` section. Every **Added** or **Changed** bullet in the CHANGELOG that represents a user-facing feature or behavior change should have a corresponding hit in the What's New section (paraphrased, not verbatim). Pure internal refactors and `Fixed`-only entries don't need coverage, though headline bug fixes worth advertising (e.g. "X used to silently fail; now works") are worth a bullet.
+
+If you find a significant CHANGELOG entry that isn't reflected in What's New, add a bullet for it. If the section ends up with more than ~8 bullets after this pass, condense — What's New should be scannable, not exhaustive.
+
+Then validate `./release-notes/NEW_VERSION.md`, when there is one, against the same CHANGELOG sections (C-RN-12): every breaking change has an Upgrade-checklist item, the Requirements table matches the `@keenmate/*` dependencies in `package.json` (C-RN-10), and `release-notes.checks.sh` passes. Fix the notes, or ask the user, before continuing.
+
+### 6. Validate CHANGELOG entries match recent work [canonical]
+
+Find the previous `[PUBLISHED]` tag in CHANGELOG (the version just before NEW_VERSION) and locate the commit that bumped to it — usually a commit whose subject starts with `v<previous-version>` or `- v<previous-version>`. Run `git log --oneline <previous-publish-commit>..HEAD` to list commits since.
+
+Also check `git diff` (or `git status`) for any uncommitted source/test work outside the files you're editing in this command.
+
+For every substantive commit or uncommitted change, verify the WIP CHANGELOG section mentions it. If something significant is missing, **stop and ask the user** before finalizing — don't invent entries on their behalf. Pure example/doc tweaks and trivial typo fixes don't need entries.
+
+### 7. Run tests [per-repo]
+
+Run, in order — every one must pass:
+
+1. `make test` — node:test unit tests (`node --test test/*.test.js`): config, http, uploads, files, features, icons, naming, preparators, themes, theme packaging/validate, version check, and the CLI exit-code / error-reporting tests.
+2. **End-to-end harness** — required when the release touches `create`, the template contract, or theme install (`git diff <previous-publish-commit>..HEAD --stat -- lib/features/apps lib/features/themes templates`); for other releases ask the user whether to run it. In `../pure-admin-templates-tests`:
+   - `node create-all.js local` — every app `[OK]` (an app passes only when the CLI exits 0 and the project file exists; the two bad-flag cases must be "correctly rejected").
+   - `make test ONLY=local`, `make test TEST=19`, `make test TEST=20` — the Playwright specs for the SvelteKit and SPA apps.
+   - The harness uses this checkout's CLI and `../pure-admin-templates` as checked out — note which templates branch was used in the report.
+
+If anything fails, **stop and report**. Do not proceed to commit. The user fixes the regression (or decides to fixme the spec) before the publish flow can continue.
+
+If Playwright complains that chromium isn't installed, suggest `cd ../pure-admin-templates-tests && npx playwright install chromium` and stop. The harness needs `pnpm`, and `mix` for the Phoenix apps.
+
+### 8. Build the package [per-repo]
+
+There is nothing to build — `lib/` ships as written (plain CommonJS). This step is the entry-point check instead, and it is just as mandatory: it is the only thing that catches a broken `require` path or a missing file before consumers do.
+
+- `node bin/pureadmin.js --version` prints `pureadmin vNEW_VERSION` (it reads `package.json`, so this also confirms the bump landed).
+- `node bin/pureadmin.js --help` and `node bin/pureadmin.js --llm` print without errors.
+- Every module loads: `node -e "for (const f of require('child_process').execSync('git ls-files lib', { encoding: 'utf8' }).trim().split('\n')) require('./' + f); console.log('ok')"` — prints `ok`.
+- `node bin/pureadmin.js profiles bogus; echo $?` exits `1` (errors still reach the single catch in `cli.js`).
+- `dependencies` in `package.json` cover every runtime `require` of a non-builtin module (`@clack/prompts`, `ajv`, `archiver`, `marked`, `marked-terminal`).
+
+### 9. Verify the package contents [per-repo]
+
+Run `npm pack --dry-run` (or `make verify`) and confirm the file list includes:
+
+- `bin/pureadmin.js`
+- `lib/` — `cli.js`, `command-definitions.js`, `help.js`, `features/` (apps, themes, templates, profiles) and `shared/` (providers, helpers, `publish-packages.js`, `reporter.js`, `constants.js`)
+- `templates/` — the bundled recipes and template files (offline fallback for `create`)
+- `README.md`, `LICENSE`, `package.json`
+- `release-notes/NEW_VERSION.md` — and no other version's notes (C-RN-8)
+
+If anything user-facing is missing or anything private leaked in (e.g. `test/`, `docs/`, `CLAUDE.md`, `.claude/`, `Makefile`, `test-*/` / `tmp-*/` leftovers, `node_modules/`, `*.test.js`), stop and report — the `files` field in `package.json` controls this and the leak needs fixing before publish.
+
+### 10. Commit [canonical]
+
+Stage:
+
+- `./CHANGELOG.md`
+- `./README.md`
+- `./package.json`
+- `./release-notes/NEW_VERSION.md`
+
+(There is no `dist/` here — nothing is built.)
+
+Do **not** stage `dist/` — it's gitignored.
+
+Commit message format:
+
+```
+vNEW_VERSION - <one-line summary of the headline change>
+
+<grouped bullets paraphrased from the CHANGELOG section — split into the same
+groups the CHANGELOG used: Added, Fixed, Changed, Internal, etc. Keep bullets
+terse; full prose lives in the CHANGELOG.>
+
+Co-Authored-By: Claude Opus 4.7 (1M context) <noreply@anthropic.com>
+```
+
+### 11. Report [canonical]
+
+Report back with:
+
+- The new version number
+- The commit SHA
+- The exact commands to publish. **Pick the right one for the arg type:**
+  - For `rc` (publishing a pre-release):
+    ```
+    npm login          # if not already logged in
+    npm publish --tag rc
+    ```
+    The `--tag rc` is critical — without it npm assigns the `latest` dist-tag, which would make the pre-release the default install for everyone running `npm install @keenmate/pureadmin`. With `--tag rc`, the `latest` tag stays put and consumers opt in via `@rc` or pinning the exact version.
+  - For `release` / `patch` / `minor` / `major` (publishing a stable release):
+    ```
+    npm login          # if not already logged in
+    npm publish
+    ```
+    No `--tag` needed — it correctly lands as `latest`.
+- A reminder that the CHANGELOG `[PUBLISHED]` tag is now in place — if `npm publish` fails, the user should revert both the tag (CHANGELOG heading) and the version bump (`package.json`) before retrying, since the registry will refuse to re-publish the same version.
+- `make publish-rc` / `make publish` run the same `npm publish` with `--access public` (needed for the scoped package's first publish; harmless after).
+
+## Things not to do [canonical]
+
+- **Do not run `npm publish`.** The user publishes manually after `npm login`.
+- **Do not push to git remote.** The commit stays local until the user pushes.
+- **Do not create an empty `[Unreleased]` or new WIP heading** in CHANGELOG after finalizing — the next dev cycle's first edit creates the next heading.
+- **Do not retro-fix older CHANGELOG sections** that are missing the `[PUBLISHED]` tag or carry legacy markers — only finalize the section you're shipping.
+- **Do not silently insert a drafted What's New section.** If you draft one in Step 1 because it's missing, you must present it and wait for explicit approval (or edits) before inserting — the writing voice is the user's call, even when you're handing them a starting point.
+- **Do not keep more than two `## What's New in vX.Y.Z` sections in the README.** Step 4 trims older ones; if you see three or more after Step 4, you missed one.
+- **Do not skip the build step** — without it `dist/` is stale and the publish would ship outdated artifacts (or fail entirely if `dist/` was wiped by `make clean`).
+- **Do not skip the test gate** if the repo has one — the gate is what catches regressions before they ship.
+- **Do not invent CHANGELOG entries** to cover commits you find; ask the user if something's missing.
+- **Do not bump if there's nothing meaningful in the WIP section** — stop and explain.
+
+### Repo-specific don'ts
+
+- **"The build step" here is step 8's entry-point check** — there is no `dist/`; don't skip step 8 because of that.
+- **Do not stage the generated-app leftovers** (`test/src/`, `test/README.md`, …, `test-*/`, `tmp-*/`) — they're gitignored test output.
+- **Do not publish templates from here.** `templates publish` uploads to pureadmin.io from `../pure-admin-templates`; it's a separate release.
+
+### After publishing [per-repo]
+
+Mention in the report:
+
+- Templates that need this CLI version (CHANGELOG entries in `../pure-admin-templates` saying "requires `@keenmate/pureadmin` ≥ NEW_VERSION") can be published now — before this, users of the previous CLI would get a template it can't run.
+- pureadmin.io advertises the newest CLI to older ones (the `X-Pureadmin-Cli-Latest` header behind the update nudge) — for a stable release, update the server's advertised version so 1.x users see the nudge.
