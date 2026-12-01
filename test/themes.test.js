@@ -40,8 +40,8 @@ async function withTempProject(layout, fn) {
 }
 
 describe('getProjectConfig — .pureadmin.json never hoists into lock', () => {
-  it('legacy inline version in .pureadmin.json is stripped, not migrated to the lockfile', () => {
-    withTempProject({
+  it('legacy inline version in .pureadmin.json is stripped, not migrated to the lockfile', async () => {
+    await withTempProject({
       'pureadmin.json': { themesDir: 'static/themes', themes: { audi: {} } },
       '.pureadmin.json': {
         themes: {
@@ -73,8 +73,8 @@ describe('getProjectConfig — .pureadmin.json never hoists into lock', () => {
     });
   });
 
-  it('legacy inline version in pureadmin.json IS hoisted to lock (base layer still migrates)', () => {
-    withTempProject({
+  it('legacy inline version in pureadmin.json IS hoisted to lock (base layer still migrates)', async () => {
+    await withTempProject({
       'pureadmin.json': {
         themesDir: 'static/themes',
         themes: {
