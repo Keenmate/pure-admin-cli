@@ -87,6 +87,17 @@ Templates use `__ICON:name__` placeholders. The CLI resolves based on `--font-aw
 - `@clack/prompts` — interactive wizard (ESM, loaded via dynamic import)
 - No other runtime dependencies
 
+## Coding Standards (Bliss Framework)
+
+Naming conventions and code structure follow the Bliss Framework. Read the relevant file before naming things or restructuring code:
+
+- `C:\Git\BlissFramework\web\docs\coding-guidelines\general-naming-conventions.md` — shared vocabulary, singular/plural, verb registry
+- `C:\Git\BlissFramework\web\docs\coding-guidelines\layers-of-application.md` — I/O → Management → Providers (+ Side layer)
+- `C:\Git\BlissFramework\web\docs\coding-guidelines-javascript\naming-conventions.md` — JS casing, verbs (`get`/`fetch`/`load`, `check`/`validate`/`verify`/`ensure`), callbacks vs events
+- `C:\Git\BlissFramework\guidelines\web-components\` — component-library rules (prefixes, BEM, CSS layers, `--base-*` variables); relevant to templates and themes
+
+If the condensed `web\docs\claude\*.txt` files disagree with the `.md` docs, follow the `.md`.
+
 ## Related Repositories
 
 - **pure-admin** — CSS framework (`../pure-admin`)
