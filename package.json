@@ -1,6 +1,6 @@
 {
   "name": "@keenmate/pureadmin",
-  "version": "1.3.4",
+  "version": "1.4.0-rc01",
   "description": "CLI for building, publishing, and consuming Pure Admin themes — scaffold apps, manage theme packages, and integrate with pureadmin.io",
   "bin": {
     "pureadmin": "bin/pureadmin.js"

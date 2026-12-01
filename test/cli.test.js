@@ -43,7 +43,7 @@ describe('CLI', () => {
     // After template features are loaded, the CLI validates that every
     // passthrough flag matches a declared feature. Bogus flags error.
     try {
-      run('create tmp-flag-test --bogus-flag', scratchDir);
+      run('create tmp-flag-test --bogus-flag --server http://127.0.0.1:1', scratchDir);
       assert.fail('should have thrown');
     } catch (err) {
       const output = (err.stdout || '') + (err.stderr || '');
