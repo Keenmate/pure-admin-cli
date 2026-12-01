@@ -19,7 +19,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 
-const { loadProjectConfig } = require('../lib/shared/providers/config-provider');
+const { getProjectConfig } = require('../lib/shared/providers/config-provider');
 const { cmdThemesAdd, cmdInstall } = require('../lib/features/themes/themes-commands');
 
 async function withTempProject(layout, fn) {
@@ -39,7 +39,7 @@ async function withTempProject(layout, fn) {
   }
 }
 
-describe('loadProjectConfig — .pureadmin.json never hoists into lock', () => {
+describe('getProjectConfig — .pureadmin.json never hoists into lock', () => {
   it('legacy inline version in .pureadmin.json is stripped, not migrated to the lockfile', () => {
     withTempProject({
       'pureadmin.json': { themesDir: 'static/themes', themes: { audi: {} } },
@@ -55,7 +55,7 @@ describe('loadProjectConfig — .pureadmin.json never hoists into lock', () => {
         },
       },
     }, () => {
-      const proj = loadProjectConfig();
+      const proj = getProjectConfig();
       // The lock must not contain audi: a personal override never produces
       // a lock entry.
       assert.strictEqual(
@@ -82,7 +82,7 @@ describe('loadProjectConfig — .pureadmin.json never hoists into lock', () => {
         },
       },
     }, () => {
-      const proj = loadProjectConfig();
+      const proj = getProjectConfig();
       assert.strictEqual(proj.lockData.themes.audi.version, '2.3.5');
       assert.strictEqual(proj.lockData.themes.audi.content_sha, 'sha256:abc');
       assert.strictEqual(proj.lockData.themes.audi.source, 'remote');

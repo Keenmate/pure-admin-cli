@@ -4,7 +4,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 
-const { detectCoreVersion } = require('../lib/shared/providers/core-version-provider');
+const { getCoreVersion } = require('../lib/shared/providers/core-version-provider');
 const { stripRangePrefix } = require('../lib/shared/helpers/version-helpers');
 
 function withTempProject(layout, fn) {
@@ -39,13 +39,13 @@ describe('stripRangePrefix', () => {
   it('returns null for non-string', () => assert.strictEqual(stripRangePrefix(null), null));
 });
 
-describe('detectCoreVersion', () => {
+describe('getCoreVersion', () => {
   it('prefers resolved version from node_modules over declared range', () => {
     withTempProject({
       'package.json': { dependencies: { '@keenmate/pure-admin-core': '^2.5.0' } },
       'node_modules/@keenmate/pure-admin-core/package.json': { name: '@keenmate/pure-admin-core', version: '2.5.3' },
     }, (root) => {
-      const result = detectCoreVersion(root);
+      const result = getCoreVersion(root);
       assert.strictEqual(result.version, '2.5.3');
       assert.match(result.source, /node_modules/);
     });
@@ -55,7 +55,7 @@ describe('detectCoreVersion', () => {
     withTempProject({
       'package.json': { dependencies: { '@keenmate/pure-admin-core': '~2.4.1' } },
     }, (root) => {
-      const result = detectCoreVersion(root);
+      const result = getCoreVersion(root);
       assert.strictEqual(result.version, '2.4.1');
       assert.match(result.source, /declared/);
     });
@@ -65,7 +65,7 @@ describe('detectCoreVersion', () => {
     withTempProject({
       'package.json': { devDependencies: { '@keenmate/pure-admin-core': '^2.0.0' } },
     }, (root) => {
-      assert.strictEqual(detectCoreVersion(root).version, '2.0.0');
+      assert.strictEqual(getCoreVersion(root).version, '2.0.0');
     });
   });
 
@@ -73,7 +73,7 @@ describe('detectCoreVersion', () => {
     withTempProject({
       'package.json': { peerDependencies: { '@keenmate/pure-admin-core': '^2.5.0' } },
     }, (root) => {
-      assert.strictEqual(detectCoreVersion(root).version, '2.5.0');
+      assert.strictEqual(getCoreVersion(root).version, '2.5.0');
     });
   });
 
@@ -81,7 +81,7 @@ describe('detectCoreVersion', () => {
     withTempProject({
       'assets/package.json': { dependencies: { '@keenmate/pure-admin-core': '^2.5.0' } },
     }, (root) => {
-      const result = detectCoreVersion(root);
+      const result = getCoreVersion(root);
       assert.strictEqual(result.version, '2.5.0');
       assert.match(result.source, /assets\/package\.json/);
     });
@@ -91,7 +91,7 @@ describe('detectCoreVersion', () => {
     withTempProject({
       'package.json': { name: 'someproject', dependencies: { svelte: '^5.0.0' } },
     }, (root) => {
-      const result = detectCoreVersion(root);
+      const result = getCoreVersion(root);
       assert.strictEqual(result.version, null);
       assert.match(result.reason, /not found/);
     });
@@ -101,7 +101,7 @@ describe('detectCoreVersion', () => {
     withTempProject({
       'package.json': { dependencies: { '@keenmate/pure-admin-core': 'latest' } },
     }, (root) => {
-      const result = detectCoreVersion(root);
+      const result = getCoreVersion(root);
       assert.strictEqual(result.version, null);
       assert.match(result.reason, /not a version range/);
     });
@@ -111,13 +111,13 @@ describe('detectCoreVersion', () => {
     withTempProject({
       'package.json': { dependencies: { '@keenmate/pure-admin-core': 'file:../core' } },
     }, (root) => {
-      assert.strictEqual(detectCoreVersion(root).version, null);
+      assert.strictEqual(getCoreVersion(root).version, null);
     });
   });
 
   it('returns null + reason for completely empty project', () => {
     withTempProject({}, (root) => {
-      const result = detectCoreVersion(root);
+      const result = getCoreVersion(root);
       assert.strictEqual(result.version, null);
     });
   });
@@ -129,7 +129,7 @@ describe('detectCoreVersion', () => {
       'package.json': { dependencies: { '@keenmate/pure-admin-core': '^3.0.0' } },
       'assets/package.json': { dependencies: { '@keenmate/pure-admin-core': '^2.0.0' } },
     }, (root) => {
-      assert.strictEqual(detectCoreVersion(root).version, '3.0.0');
+      assert.strictEqual(getCoreVersion(root).version, '3.0.0');
     });
   });
 });

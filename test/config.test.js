@@ -5,11 +5,11 @@ const os = require('os');
 const path = require('path');
 
 const {
-  tryLoadJson,
-  loadProjectConfig,
+  getOptionalJsonFile,
+  getProjectConfig,
   saveBaseConfig,
   saveLocalConfig,
-  saveLockData,
+  saveLockFile,
   TOOL_VERSION,
   TOOL_NAME,
 } = require('../lib/shared/providers/config-provider');
@@ -24,13 +24,13 @@ describe('config', () => {
     assert.strictEqual(TOOL_NAME, 'pureadmin');
   });
 
-  it('tryLoadJson returns parsed JSON for valid file', () => {
-    const result = tryLoadJson(path.join(__dirname, '..', 'package.json'));
+  it('getOptionalJsonFile returns parsed JSON for valid file', () => {
+    const result = getOptionalJsonFile(path.join(__dirname, '..', 'package.json'));
     assert.strictEqual(result.name, '@keenmate/pureadmin');
   });
 
-  it('tryLoadJson returns null for missing file', () => {
-    const result = tryLoadJson('/nonexistent/path.json');
+  it('getOptionalJsonFile returns null for missing file', () => {
+    const result = getOptionalJsonFile('/nonexistent/path.json');
     assert.strictEqual(result, null);
   });
 });
@@ -55,20 +55,20 @@ function withTempProject(layout, fn) {
 // local-path themes) used to silently corrupt pureadmin.json. The chain was:
 //   1. .pureadmin.json: { themes: { audi: "../path" } }   (string)
 //   2. pureadmin.json:  { themes: { audi: { ... } } }
-//   3. loadProjectConfig deep-merged → audi became the string (overwrote)
+//   3. getProjectConfig deep-merged → audi became the string (overwrote)
 //   4. cmdUpdate did { ...info, version, ... } where info was a string
 //      → string spread into char-indexed keys: { "0": ".", "1": ".", ... }
 //   5. saveProjectConfig wrote that mess back to pureadmin.json.
 //
-// Fix: loadProjectConfig auto-promotes string theme entries to { path: <s> }
+// Fix: getProjectConfig auto-promotes string theme entries to { path: <s> }
 // in BOTH base and local data, matching the --path feature shape.
-describe('loadProjectConfig — string theme entry promotion', () => {
+describe('getProjectConfig — string theme entry promotion', () => {
   it('normalizes a string theme entry in .pureadmin.json to { path } in localData', () => {
     withTempProject({
       'pureadmin.json': { themes: { audi: { offline: false } } },
       '.pureadmin.json': { themes: { audi: '../pure-admin-themes/audi' } },
     }, () => {
-      const proj = loadProjectConfig();
+      const proj = getProjectConfig();
       const localAudi = proj.localData.themes.audi;
       assert.strictEqual(typeof localAudi, 'object', 'string entry must be promoted to an object');
       assert.ok(localAudi !== null, 'entry must not be null');
@@ -83,7 +83,7 @@ describe('loadProjectConfig — string theme entry promotion', () => {
       'pureadmin.json': { themes: { audi: { offline: false } } },
       '.pureadmin.json': { themes: { audi: '../pure-admin-themes/audi' } },
     }, () => {
-      const proj = loadProjectConfig();
+      const proj = getProjectConfig();
       const audi = proj.themes.audi;
       assert.strictEqual(audi.path, '../pure-admin-themes/audi');
       assert.strictEqual(audi.offline, false);
@@ -101,7 +101,7 @@ describe('layered save routing', () => {
       'pureadmin.json': { themesDir: 'static/themes', themes: { audi: {} } },
       '.pureadmin.json': { themes: { audi: { path: '../pure-admin-themes/audi' } } },
     }, (tmp) => {
-      const proj = loadProjectConfig();
+      const proj = getProjectConfig();
       // Sanity: merged view sees the override
       assert.strictEqual(proj.themes.audi.path, '../pure-admin-themes/audi');
       // Save base — should NOT pick up the local path
@@ -112,11 +112,11 @@ describe('layered save routing', () => {
     });
   });
 
-  it('saveLockData writes resolved fields (version, content_sha) only into the lockfile', () => {
+  it('saveLockFile writes resolved fields (version, content_sha) only into the lockfile', () => {
     withTempProject({
       'pureadmin.json': { themesDir: 'static/themes', themes: { audi: {} } },
     }, (tmp) => {
-      const proj = loadProjectConfig();
+      const proj = getProjectConfig();
       proj.lockData.themes = {
         audi: {
           version: '2.3.5',
@@ -125,7 +125,7 @@ describe('layered save routing', () => {
           source: 'remote',
         },
       };
-      saveLockData(proj.lockFile, proj.lockData);
+      saveLockFile(proj.lockFile, proj.lockData);
 
       const baseOnDisk = JSON.parse(fs.readFileSync(path.join(tmp, 'pureadmin.json'), 'utf-8'));
       const lockOnDisk = JSON.parse(fs.readFileSync(path.join(tmp, 'pureadmin.lock.json'), 'utf-8'));
@@ -154,13 +154,13 @@ describe('layered save routing', () => {
     withTempProject({
       'pureadmin.json': { themesDir: 'static/themes', themes: { z: {}, a: {}, m: {} } },
     }, (tmp) => {
-      const proj = loadProjectConfig();
+      const proj = getProjectConfig();
       proj.lockData.themes = {
         z: { version: '1.0.0', source: 'remote' },
         a: { version: '1.0.0', source: 'remote' },
         m: { version: '1.0.0', source: 'remote' },
       };
-      saveLockData(proj.lockFile, proj.lockData);
+      saveLockFile(proj.lockFile, proj.lockData);
       const onDisk = fs.readFileSync(path.join(tmp, 'pureadmin.lock.json'), 'utf-8');
       // The first slug-line in the themes block must be "a", then "m", then "z"
       const themesIdx = onDisk.indexOf('"themes"');
@@ -174,12 +174,12 @@ describe('layered save routing', () => {
 });
 
 describe('malformed config files', () => {
-  it('tryLoadJson throws with the file path for malformed JSON', () => {
+  it('getOptionalJsonFile throws with the file path for malformed JSON', () => {
     const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'pa-cfg-bad-'));
     const filePath = path.join(tmp, 'pureadmin.json');
     fs.writeFileSync(filePath, '{ "themes": { oops');
     try {
-      assert.throws(() => tryLoadJson(filePath), (err) => err.message.startsWith(`Cannot parse ${filePath}`));
+      assert.throws(() => getOptionalJsonFile(filePath), (err) => err.message.startsWith(`Cannot parse ${filePath}`));
     } finally {
       fs.rmSync(tmp, { recursive: true, force: true });
     }
