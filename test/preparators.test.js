@@ -16,7 +16,7 @@ function makeCtx(overrides = {}) {
     pm: 'npm',
     iconProvider: 'font-awesome',
     features: {},
-    themesData: [
+    themes: [
       { slug: 'audi', name: 'Audi', latest: '2.3.4' },
       { slug: 'dark', name: 'Dark', latest: '2.3.4' },
     ],
@@ -172,10 +172,10 @@ describe('derive', () => {
 
 // ── Data collectors ──────────────────────────────────────────
 
-describe('collectSidebarItems', () => {
+describe('getSidebarItems', () => {
   it('returns objects from pages + pageTypes', () => {
     const ctx = makeCtx();
-    const items = p.collectSidebarItems(ctx);
+    const items = p.getSidebarItems(ctx);
     assert.strictEqual(items.length, 2);
     assert.strictEqual(items[0].href, '/');
     assert.strictEqual(items[0].label, 'Dashboard');
@@ -190,16 +190,16 @@ describe('collectSidebarItems', () => {
         users: { defaultLabel: 'Users', icon: 'fa fa-users', sidebar: false },
       },
     });
-    const items = p.collectSidebarItems(ctx);
+    const items = p.getSidebarItems(ctx);
     assert.strictEqual(items.length, 1);
     assert.strictEqual(items[0].label, 'Dashboard');
   });
 });
 
-describe('collectProfileItems', () => {
+describe('getProfileItems', () => {
   it('returns default profile items', () => {
     const ctx = makeCtx();
-    const items = p.collectProfileItems(ctx);
+    const items = p.getProfileItems(ctx);
     assert.ok(items.length >= 3);
     assert.strictEqual(items[0].label, 'Profile Settings');
     assert.ok(items[0].icon);
@@ -207,27 +207,27 @@ describe('collectProfileItems', () => {
   });
 });
 
-describe('collectBrand', () => {
+describe('getBrand', () => {
   it('returns brand data', () => {
     const ctx = makeCtx();
-    const brand = p.collectBrand(ctx);
+    const brand = p.getBrand(ctx);
     assert.strictEqual(brand.name, 'My Test App');
     assert.strictEqual(brand.logo, '/logo.svg');
   });
 });
 
-describe('collectFooter', () => {
+describe('getFooter', () => {
   it('returns footer data', () => {
     const ctx = makeCtx();
-    const footer = p.collectFooter(ctx);
+    const footer = p.getFooter(ctx);
     assert.strictEqual(footer.copyright, '© 2026 Test Co');
   });
 });
 
-describe('collectThemeOptions', () => {
+describe('getThemeOptions', () => {
   it('returns theme objects with cssPath', () => {
     const ctx = makeCtx();
-    const opts = p.collectThemeOptions(ctx);
+    const opts = p.getThemeOptions(ctx);
     assert.strictEqual(opts.length, 2);
     assert.strictEqual(opts[0].id, 'audi');
     assert.strictEqual(opts[0].cssPath, '/themes/audi/css/audi.css');
@@ -235,12 +235,12 @@ describe('collectThemeOptions', () => {
   });
 });
 
-describe('collectCreateSummary', () => {
+describe('getCreateSummary', () => {
   it('returns full summary', () => {
     const ctx = makeCtx({
       features: { ecto: false, navbar: true, sidebar: true },
     });
-    const summary = p.collectCreateSummary(ctx);
+    const summary = p.getCreateSummary(ctx);
     assert.strictEqual(summary.template, 'svelte-sveltekit');
     assert.deepStrictEqual(summary.featuresOn, ['navbar', 'sidebar']);
     assert.deepStrictEqual(summary.featuresOff, ['ecto']);
@@ -261,5 +261,18 @@ describe('prepareDefault', () => {
     assert.ok(keys.includes('DEFAULT_THEME'));
     assert.ok(keys.includes('PM'));
     assert.ok(keys.length >= 15, `Expected >= 15 placeholders, got ${keys.length}`);
+  });
+});
+
+describe('deprecated helper names', () => {
+  it('old collect*/resolve* names are the same functions as the new ones', () => {
+    assert.strictEqual(p.collectSidebarItems, p.getSidebarItems);
+    assert.strictEqual(p.collectProfileItems, p.getProfileItems);
+    assert.strictEqual(p.collectBrand, p.getBrand);
+    assert.strictEqual(p.collectFooter, p.getFooter);
+    assert.strictEqual(p.collectThemeOptions, p.getThemeOptions);
+    assert.strictEqual(p.collectCreateSummary, p.getCreateSummary);
+    assert.strictEqual(p.resolveFA, p.resolveFontAwesome);
+    assert.strictEqual(p.resolveHero, p.resolveHeroicons);
   });
 });
