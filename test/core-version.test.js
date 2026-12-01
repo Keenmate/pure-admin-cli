@@ -4,7 +4,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 
-const { detectCoreVersion } = require('../lib/helpers/core-version');
+const { detectCoreVersion } = require('../lib/shared/providers/core-version-provider');
 const { stripRangePrefix } = require('../lib/shared/helpers/version-helpers');
 
 function withTempProject(layout, fn) {

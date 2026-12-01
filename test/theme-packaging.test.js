@@ -4,7 +4,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 
-const { cmdBuild } = require('../lib/commands/theme-build');
+const { cmdBuild } = require('../lib/features/themes/build-commands');
 
 describe('cmdBuild', () => {
   it('throws when a theme cannot be built, so pack does not use stale CSS', async () => {
@@ -30,7 +30,7 @@ describe('cmdBuild', () => {
 });
 
 describe('cmdPack', () => {
-  const { cmdPack } = require('../lib/commands/theme-pack');
+  const { cmdPack } = require('../lib/features/themes/pack-commands');
 
   it('throws when a theme has no CSS, so publish does not upload', async () => {
     const workspace = fs.mkdtempSync(path.join(os.tmpdir(), 'pureadmin-pack-'));

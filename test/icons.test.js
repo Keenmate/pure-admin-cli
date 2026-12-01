@@ -1,6 +1,6 @@
 const { describe, it } = require('node:test');
 const assert = require('node:assert');
-const { resolveIconProvider } = require('../lib/create/icons');
+const { resolveIconProvider } = require('../lib/features/apps/icon-mappers');
 
 describe('resolveIconProvider', () => {
   it('returns provider from CLI flag (--font-awesome)', () => {

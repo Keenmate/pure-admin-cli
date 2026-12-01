@@ -1,6 +1,6 @@
 const { describe, it } = require('node:test');
 const assert = require('node:assert');
-const { resolveFeatures, buildScaffoldFlags } = require('../lib/create/features');
+const { resolveFeatures, buildScaffoldFlags } = require('../lib/features/apps/feature-mappers');
 
 describe('resolveFeatures', () => {
   it('enables isRequired features', () => {
@@ -100,7 +100,7 @@ describe('processTemplatePoints', () => {
   const fs = require('fs');
   const os = require('os');
   const path = require('path');
-  const { processTemplatePoints } = require('../lib/create/features');
+  const { processTemplatePoints } = require('../lib/features/apps/feature-mappers');
   const silentReporter = { line() {}, partial() {}, error() {}, detail() {}, isVerbose: false };
 
   it('removes the marked blocks of disabled features only', () => {

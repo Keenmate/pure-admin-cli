@@ -1,7 +1,7 @@
 const { describe, it } = require('node:test');
 const assert = require('node:assert');
 
-const { recordResponse } = require('../lib/version-check');
+const { recordResponse } = require('../lib/shared/providers/version-check-provider');
 const { compareVersions } = require('../lib/shared/helpers/version-helpers');
 const { parseCurlIncluded } = require('../lib/shared/providers/uploads-provider');
 

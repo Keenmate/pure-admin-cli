@@ -1,7 +1,7 @@
 const { describe, it } = require('node:test');
 const assert = require('node:assert');
 
-const { bold, dim, cyan, green, yellow, red } = require('../lib/helpers/formatting');
+const { bold, dim, cyan, green, yellow, red } = require('../lib/shared/helpers/formatting-helpers');
 
 describe('formatting', () => {
   it('bold wraps text in ANSI bold', () => {

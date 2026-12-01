@@ -9,8 +9,8 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 
-const { auditThemeCss } = require('../lib/theme-css-audit');
-const { validateThemeCss } = require('../lib/commands/theme-validate');
+const { auditThemeCss } = require('../lib/features/themes/theme-css-checks');
+const { validateThemeCss } = require('../lib/features/themes/validate-commands');
 
 function makeTheme({ scss = '', theme = {}, schema } = {}) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'pa-validate-'));

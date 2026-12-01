@@ -1,7 +1,7 @@
 const { describe, it } = require('node:test');
 const assert = require('node:assert');
 
-const { getBaseUrl, setBaseUrl } = require('../lib/http');
+const { getBaseUrl, setBaseUrl } = require('../lib/shared/providers/http-provider');
 
 describe('http', () => {
   it('getBaseUrl is null before setBaseUrl is called', () => {
@@ -30,7 +30,7 @@ describe('http', () => {
 });
 
 describe('isUnavailableError', () => {
-  const { isUnavailableError } = require('../lib/http');
+  const { isUnavailableError } = require('../lib/shared/providers/http-provider');
 
   it('is true for a 404 and for an unreachable server', () => {
     assert.strictEqual(isUnavailableError(Object.assign(new Error('HTTP 404'), { status: 404 })), true);

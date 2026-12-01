@@ -19,8 +19,8 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 
-const { loadProjectConfig } = require('../lib/config');
-const { cmdThemesAdd, cmdInstall } = require('../lib/commands/themes');
+const { loadProjectConfig } = require('../lib/shared/providers/config-provider');
+const { cmdThemesAdd, cmdInstall } = require('../lib/features/themes/themes-commands');
 
 async function withTempProject(layout, fn) {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'pa-themes-'));

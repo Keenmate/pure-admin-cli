@@ -1,7 +1,7 @@
 const { describe, it } = require('node:test');
 const assert = require('node:assert');
 
-const { deepMerge, deepMergeInto } = require('../lib/helpers/objects');
+const { deepMerge, deepMergeInto } = require('../lib/shared/helpers/object-helpers');
 
 describe('deepMerge (immutable)', () => {
   it('merges flat objects', () => {

@@ -12,7 +12,7 @@ const {
   saveLockData,
   TOOL_VERSION,
   TOOL_NAME,
-} = require('../lib/config');
+} = require('../lib/shared/providers/config-provider');
 
 describe('config', () => {
   it('TOOL_VERSION matches package.json', () => {

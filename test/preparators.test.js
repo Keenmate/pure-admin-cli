@@ -1,6 +1,6 @@
 const { describe, it } = require('node:test');
 const assert = require('node:assert');
-const p = require('../lib/create/preparators');
+const p = require('../lib/features/apps/placeholder-mappers');
 
 function makeCtx(overrides = {}) {
   return {

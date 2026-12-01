@@ -2,7 +2,7 @@ const { describe, it } = require('node:test');
 const assert = require('node:assert');
 const path = require('path');
 
-const { sha256File, sha256String } = require('../lib/helpers/hashing');
+const { sha256File, sha256String } = require('../lib/shared/helpers/hashing-helpers');
 
 describe('sha256String', () => {
   it('returns sha256: prefixed hash', () => {

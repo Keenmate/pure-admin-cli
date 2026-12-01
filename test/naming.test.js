@@ -3,7 +3,7 @@ const assert = require('node:assert');
 const {
   splitWords, toSnakeCase, toKebabCase, toPascalCase,
   toCamelCase, toTitleCase, flagToOpt
-} = require('../lib/create/naming');
+} = require('../lib/features/apps/naming-helpers');
 
 describe('splitWords', () => {
   it('splits kebab-case', () => {
