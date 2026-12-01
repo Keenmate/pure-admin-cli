@@ -185,3 +185,129 @@ describe('malformed config files', () => {
     }
   });
 });
+
+// Runs fn with HOME / USERPROFILE pointed at a temp dir laid out from `files`.
+function withHome(files, fn) {
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'pa-home-'));
+  const saved = { HOME: process.env.HOME, USERPROFILE: process.env.USERPROFILE, cwd: process.cwd() };
+  for (const [name, content] of Object.entries(files)) {
+    const p = path.join(home, name);
+    fs.mkdirSync(path.dirname(p), { recursive: true });
+    fs.writeFileSync(p, typeof content === 'string' ? content : JSON.stringify(content));
+  }
+  process.env.HOME = home;
+  process.env.USERPROFILE = home;
+  try {
+    return fn(home);
+  } finally {
+    process.chdir(saved.cwd);
+    process.env.HOME = saved.HOME;
+    process.env.USERPROFILE = saved.USERPROFILE;
+    fs.rmSync(home, { recursive: true, force: true });
+  }
+}
+
+describe('the project search stops at HOME', () => {
+  it('~/.pureadmin.json is not taken as a project file for a folder under HOME', () => {
+    withHome({ '.pureadmin.json': { defaultTarget: 'x' }, 'sub/dir/keep.txt': '' }, (home) => {
+      const start = path.join(home, 'sub', 'dir');
+      const project = getProjectConfig(start);
+      assert.strictEqual(project.projectRoot, start, 'no project found → the start folder, never HOME');
+      assert.deepStrictEqual(project.localData, {});
+    });
+  });
+
+  it('a real project under HOME is still found', () => {
+    withHome({ '.pureadmin.json': {}, 'app/pureadmin.json': { themesDir: 't' }, 'app/src/keep.txt': '' }, (home) => {
+      assert.strictEqual(getProjectConfig(path.join(home, 'app', 'src')).projectRoot, path.join(home, 'app'));
+    });
+  });
+});
+
+describe('getUserConfig', () => {
+  const { getUserConfig, saveUserConfig } = require('../lib/shared/providers/config-provider');
+
+  it('refuses a malformed ~/.pureadmin.json instead of returning {}', () => {
+    withHome({ '.pureadmin.json': '{ "companies": oops' }, () => {
+      assert.throws(() => getUserConfig(), /Cannot parse .*\.pureadmin\.json/);
+    });
+  });
+
+  it('round-trips through saveUserConfig', () => {
+    withHome({}, () => {
+      assert.deepStrictEqual(getUserConfig(), {});
+      const data = { companies: { a: { name: 'A' } }, createPresets: { p: { templateId: 't' } } };
+      saveUserConfig(data);
+      assert.deepStrictEqual(getUserConfig(), data);
+    });
+  });
+});
+
+describe('resolveTarget and getApiKey', () => {
+  const { config, resolveTarget, getApiKey } = require('../lib/shared/providers/config-provider');
+  function withConfig(values, env, fn) {
+    const savedConfig = { ...config };
+    const savedEnv = { PUREADMIN_URL: process.env.PUREADMIN_URL, PUREADMIN_API_KEY: process.env.PUREADMIN_API_KEY };
+    for (const key of Object.keys(config)) delete config[key];
+    Object.assign(config, values);
+    delete process.env.PUREADMIN_URL;
+    delete process.env.PUREADMIN_API_KEY;
+    Object.assign(process.env, env);
+    try {
+      return fn();
+    } finally {
+      for (const key of Object.keys(config)) delete config[key];
+      Object.assign(config, savedConfig);
+      for (const [k, v] of Object.entries(savedEnv)) { if (v === undefined) delete process.env[k]; else process.env[k] = v; }
+    }
+  }
+  const targets = { targets: { prod: { url: 'https://prod.test/', apiKey: 'prod-key' }, dev: { url: 'http://dev.test' } } };
+
+  it('a target name gives its url (no trailing slash) and key', () => {
+    withConfig(targets, {}, () => {
+      assert.deepStrictEqual(resolveTarget('prod'), { url: 'https://prod.test', apiKey: 'prod-key', source: 'target "prod"' });
+    });
+  });
+
+  it('a raw URL takes the key of the target with that URL', () => {
+    withConfig(targets, {}, () => {
+      assert.strictEqual(resolveTarget('https://prod.test').apiKey, 'prod-key');
+      assert.strictEqual(resolveTarget('http://other.test').apiKey, null);
+    });
+  });
+
+  it('--server beats PUREADMIN_URL, which beats defaultTarget', () => {
+    withConfig({ ...targets, defaultTarget: 'dev' }, { PUREADMIN_URL: 'prod' }, () => {
+      assert.strictEqual(resolveTarget('http://flag.test').url, 'http://flag.test');
+      assert.strictEqual(resolveTarget(undefined).url, 'https://prod.test');
+    });
+    withConfig({ ...targets, defaultTarget: 'dev' }, {}, () => {
+      assert.strictEqual(resolveTarget(undefined).url, 'http://dev.test');
+    });
+  });
+
+  it('unknown names and a misspelled defaultTarget throw', () => {
+    withConfig(targets, {}, () => {
+      assert.throws(() => resolveTarget('staging'), /Unknown server target "staging"\. Available targets: prod, dev/);
+    });
+    withConfig({ ...targets, defaultTarget: 'prdo' }, {}, () => {
+      assert.throws(() => resolveTarget(undefined), /defaultTarget = "prdo" but no such target/);
+    });
+  });
+
+  it('API key: --api-key / target key, then PUREADMIN_API_KEY, then top-level apiKey', () => {
+    withConfig({ apiKey: 'config-key' }, { PUREADMIN_API_KEY: 'env-key' }, () => {
+      assert.strictEqual(getApiKey({ apiKey: 'flag-key' }), 'flag-key');
+      assert.strictEqual(getApiKey({}), 'env-key');
+    });
+    withConfig({ apiKey: 'config-key' }, {}, () => {
+      assert.strictEqual(getApiKey({}), 'config-key');
+    });
+  });
+
+  it('no API key anywhere is refused with setup help', () => {
+    withConfig({}, {}, () => {
+      assert.throws(() => getApiKey({}), /API key is required[\s\S]*--api-key[\s\S]*PUREADMIN_API_KEY/);
+    });
+  });
+});

@@ -203,12 +203,13 @@ after(() => { for (const dir of sandboxes) fs.rmSync(dir, { recursive: true, for
 function runInSandbox(args, { files = {} } = {}) {
   const sandbox = fs.mkdtempSync(path.join(os.tmpdir(), 'pureadmin-cli-'));
   sandboxes.push(sandbox);
-  const home = path.join(sandbox, 'home');
+  // The sandbox is HOME and contains the working dir, so the project search
+  // (which stops at HOME) never reaches the real ~/.pureadmin.json.
+  const home = sandbox;
   const workDir = path.join(sandbox, 'work');
-  fs.mkdirSync(home);
   fs.mkdirSync(workDir);
   for (const [relativePath, content] of Object.entries(files)) {
-    const filePath = path.join(sandbox, relativePath);
+    const filePath = path.join(sandbox, relativePath.replace(/^home\//, ''));
     fs.mkdirSync(path.dirname(filePath), { recursive: true });
     fs.writeFileSync(filePath, content);
   }

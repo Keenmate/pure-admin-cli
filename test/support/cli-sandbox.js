@@ -13,12 +13,14 @@ const CLI = path.join(__dirname, '..', '..', 'bin', 'pureadmin.js');
 
 function createSandbox(files = {}) {
   const sandbox = fs.mkdtempSync(path.join(os.tmpdir(), 'pureadmin-cli-'));
-  const home = path.join(sandbox, 'home');
+  // The sandbox IS the HOME, with the working dir inside it: the project
+  // search stops at HOME, so it never reaches the developer's real
+  // ~/.pureadmin.json. 'home/<file>' keys land in the sandbox root.
+  const home = sandbox;
   const workDir = path.join(sandbox, 'work');
-  fs.mkdirSync(home);
   fs.mkdirSync(workDir);
   for (const [relativePath, content] of Object.entries(files)) {
-    const filePath = path.join(sandbox, relativePath);
+    const filePath = path.join(sandbox, relativePath.replace(/^home\//, ''));
     fs.mkdirSync(path.dirname(filePath), { recursive: true });
     fs.writeFileSync(filePath, typeof content === 'string' || Buffer.isBuffer(content) ? content : JSON.stringify(content, null, 2));
   }
