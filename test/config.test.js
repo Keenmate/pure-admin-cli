@@ -56,7 +56,7 @@ function withTempProject(layout, fn) {
 //   1. .pureadmin.json: { themes: { audi: "../path" } }   (string)
 //   2. pureadmin.json:  { themes: { audi: { ... } } }
 //   3. getProjectConfig deep-merged → audi became the string (overwrote)
-//   4. cmdUpdate did { ...info, version, ... } where info was a string
+//   4. themes update did { ...info, version, ... } where info was a string
 //      → string spread into char-indexed keys: { "0": ".", "1": ".", ... }
 //   5. saveProjectConfig wrote that mess back to pureadmin.json.
 //

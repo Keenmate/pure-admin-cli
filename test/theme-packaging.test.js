@@ -4,9 +4,9 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 
-const { cmdBuild } = require('../lib/features/themes/build-commands');
+const buildCommands = require('../lib/features/themes/build-commands');
 
-describe('cmdBuild', () => {
+describe('themes build', () => {
   it('throws when a theme cannot be built, so pack does not use stale CSS', async () => {
     const workspace = fs.mkdtempSync(path.join(os.tmpdir(), 'pureadmin-build-'));
     // A theme with theme.json but no SCSS source
@@ -19,7 +19,7 @@ describe('cmdBuild', () => {
     console.log = () => {};
     try {
       process.chdir(workspace);
-      await assert.rejects(() => cmdBuild([]), /Build failed for 1 of 1 theme\(s\): broken/);
+      await assert.rejects(() => buildCommands.build([]), /Build failed for 1 of 1 theme\(s\): broken/);
     } finally {
       console.error = originalConsoleError;
       console.log = originalConsoleLog;
@@ -29,8 +29,8 @@ describe('cmdBuild', () => {
   });
 });
 
-describe('cmdPack', () => {
-  const { cmdPack } = require('../lib/features/themes/pack-commands');
+describe('themes pack', () => {
+  const packCommands = require('../lib/features/themes/pack-commands');
 
   it('throws when a theme has no CSS, so publish does not upload', async () => {
     const workspace = fs.mkdtempSync(path.join(os.tmpdir(), 'pureadmin-pack-'));
@@ -43,7 +43,7 @@ describe('cmdPack', () => {
     console.log = () => {};
     try {
       process.chdir(workspace);
-      await assert.rejects(() => cmdPack([], { noBuild: true }), /Pack failed for 1 of 1 theme\(s\): nocss/);
+      await assert.rejects(() => packCommands.pack([], { noBuild: true }), /Pack failed for 1 of 1 theme\(s\): nocss/);
     } finally {
       console.error = originalConsoleError;
       console.log = originalConsoleLog;

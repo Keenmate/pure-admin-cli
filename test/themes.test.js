@@ -20,7 +20,7 @@ const os = require('os');
 const path = require('path');
 
 const { getProjectConfig } = require('../lib/shared/providers/config-provider');
-const { cmdThemesAdd, cmdInstall } = require('../lib/features/themes/themes-commands');
+const themesCommands = require('../lib/features/themes/themes-commands');
 
 async function withTempProject(layout, fn) {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'pa-themes-'));
@@ -93,7 +93,7 @@ describe('getProjectConfig — .pureadmin.json never hoists into lock', () => {
   });
 });
 
-describe('cmdThemesAdd --path — personal override does not write the lock', () => {
+describe('themes add --path — personal override does not write the lock', () => {
   it('default mode (writes to .pureadmin.json) leaves pureadmin.lock.json untouched', async () => {
     await withTempProject({
       'pureadmin.json': { themesDir: 'static/themes', themes: { audi: {} } },
@@ -120,7 +120,7 @@ describe('cmdThemesAdd --path — personal override does not write the lock', ()
       const origLog = console.log;
       console.log = () => {};
       try {
-        await cmdThemesAdd([], { path: './fake-theme' });
+        await themesCommands.add([], { path: './fake-theme' });
       } finally {
         process.stdout.write = origWrite;
         console.log = origLog;
@@ -152,7 +152,7 @@ describe('cmdThemesAdd --path — personal override does not write the lock', ()
       const origLog = console.log;
       console.log = () => {};
       try {
-        await cmdThemesAdd([], { path: './shared-theme', shared: true });
+        await themesCommands.add([], { path: './shared-theme', shared: true });
       } finally {
         process.stdout.write = origWrite;
         console.log = origLog;
@@ -168,7 +168,7 @@ describe('cmdThemesAdd --path — personal override does not write the lock', ()
   });
 });
 
-describe('cmdInstall — .pureadmin.json override never writes the lock', () => {
+describe('themes install — .pureadmin.json override never writes the lock', () => {
   it('override on top of valid registry lock entry installs from path, lock unchanged', async () => {
     await withTempProject({
       'pureadmin.json': { themesDir: 'static/themes', themes: { audi: {} } },
@@ -194,7 +194,7 @@ describe('cmdInstall — .pureadmin.json override never writes the lock', () => 
       const origLog = console.log;
       console.log = () => {};
       try {
-        await cmdInstall();
+        await themesCommands.install();
       } finally {
         process.stdout.write = origWrite;
         console.log = origLog;
