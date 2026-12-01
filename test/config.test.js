@@ -172,3 +172,16 @@ describe('layered save routing', () => {
     });
   });
 });
+
+describe('malformed config files', () => {
+  it('tryLoadJson throws with the file path for malformed JSON', () => {
+    const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'pa-cfg-bad-'));
+    const filePath = path.join(tmp, 'pureadmin.json');
+    fs.writeFileSync(filePath, '{ "themes": { oops');
+    try {
+      assert.throws(() => tryLoadJson(filePath), (err) => err.message.startsWith(`Cannot parse ${filePath}`));
+    } finally {
+      fs.rmSync(tmp, { recursive: true, force: true });
+    }
+  });
+});

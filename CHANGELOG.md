@@ -54,6 +54,26 @@
   "updated".** It now counts as failed. Failures show the HTTP status, and upload errors are shown
   without `--verbose`.
 
+### Changed — errors are reported in one place
+
+- **Commands no longer call `process.exit`.** They throw, and `main()` prints the error once and exits 1
+  (the interactive wizard still exits 0 when you cancel it). Affects `themes` (show, versions, search,
+  compatible, download, init, install, update, ci), `themes build` / `lint` / `validate` / `pack` /
+  `publish`, `templates` (show, pack, publish, validate) and `create`.
+- **A malformed config file is an error, not an empty config.** `pureadmin.json`, `.pureadmin.json`,
+  `~/.pureadmin.json`, the lockfile, a theme's `theme.json`, a template's `template.json`, and the
+  project `package.json` used for core-version detection now stop the command with
+  `Cannot parse <file>: …` instead of being silently skipped. Config files load when the command
+  runs, not when the module is loaded, so the error is reported without a stack trace.
+- **`create` falls back only when the server doesn't have the template or can't be reached** (HTTP
+  404 or a network error). Before, any failure — a 500, a broken ZIP, a ZIP without `template.json` —
+  silently fell back to the recipe API or the bundled recipe. The template ZIP is now extracted with the
+  configured extractor (`extractor` in `.pureadmin.json`) instead of a hard-coded `unzip` / `tar`.
+- **`themes init` uses the configured extractor** and reports extraction errors, instead of hard-coding
+  `unzip` and printing "Could not auto-extract" for any failure (including failed tool downloads).
+- **`themes pack` fails when a theme can't be packed** (no CSS, undeclared JS, asset manifest errors),
+  so `themes publish` stops instead of uploading the themes that did pack and reporting a missing ZIP.
+
 ## [1.3.4] - 2026-05-12
 
 ### Fixed — `--llm` reference and `help` output inconsistencies

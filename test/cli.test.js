@@ -291,3 +291,34 @@ describe('create — unknown flags', () => {
     assert.deepStrictEqual(fs.readdirSync(workDir), [], 'no app directory should be created');
   });
 });
+
+describe('errors are reported once, with exit code 1', () => {
+  it('a malformed pureadmin.json is reported without a stack trace', () => {
+    const { status, stderr } = runInSandbox(['themes', 'list', '--local'], {
+      files: { 'work/pureadmin.json': '{ "themes": { oops' },
+    });
+    assert.strictEqual(status, 1);
+    assert.match(stderr, /Cannot parse .*pureadmin\.json/);
+    assert.doesNotMatch(stderr, /\n\s+at /, 'no stack trace');
+  });
+
+  it('an unknown templates subcommand exits 1', () => {
+    const { status, stderr } = runInSandbox(['templates', 'bogus']);
+    assert.strictEqual(status, 1);
+    assert.match(stderr, /Unknown templates subcommand: bogus/);
+  });
+
+  it('a missing required argument exits 1', () => {
+    const { status, stderr } = runInSandbox(['themes', 'show']);
+    assert.strictEqual(status, 1);
+    assert.match(stderr, /requires a theme slug/);
+  });
+
+  it('an unknown theme name exits 1', () => {
+    const { status, stderr } = runInSandbox(['themes', 'validate', 'nope'], {
+      files: { 'work/real/theme.json': JSON.stringify({ id: 'real' }) },
+    });
+    assert.strictEqual(status, 1);
+    assert.match(stderr, /Theme "nope" not found/);
+  });
+});

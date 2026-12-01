@@ -28,3 +28,19 @@ describe('http', () => {
     setBaseUrl(original); // restore
   });
 });
+
+describe('isUnavailableError', () => {
+  const { isUnavailableError } = require('../lib/http');
+
+  it('is true for a 404 and for an unreachable server', () => {
+    assert.strictEqual(isUnavailableError(Object.assign(new Error('HTTP 404'), { status: 404 })), true);
+    assert.strictEqual(isUnavailableError(Object.assign(new Error('refused'), { code: 'ECONNREFUSED' })), true);
+    assert.strictEqual(isUnavailableError(Object.assign(new Error('dns'), { code: 'ENOTFOUND' })), true);
+  });
+
+  it('is false for server errors and other failures', () => {
+    assert.strictEqual(isUnavailableError(Object.assign(new Error('HTTP 500'), { status: 500 })), false);
+    assert.strictEqual(isUnavailableError(new Error('Invalid JSON from /api/x')), false);
+    assert.strictEqual(isUnavailableError(undefined), false);
+  });
+});
