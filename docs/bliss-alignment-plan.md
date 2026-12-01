@@ -4,7 +4,17 @@ Plan for bringing `@keenmate/pureadmin` in line with the Bliss Framework coding 
 
 Standards: see "Coding Standards" in `CLAUDE.md`. Main sources are `layers-of-application.md`, `general-naming-conventions.md`, `coding-guidelines-javascript/naming-conventions.md`.
 
-## Where we are
+## Status (2026-12-01)
+
+All five phases are done on `refactor/bliss-alignment`, to ship as 1.4.0. The layout in `CLAUDE.md` → "Repository Structure" is the current one; the "Target structure" below is the plan it was built from (small differences: `browse`/`init`/`build`/… commands are separate `*-commands.js` files; the color/css checks stayed in two files).
+
+- Verification: unit tests (214); generated apps byte-identical to the pre-refactor CLI across the E2E matrix (SvelteKit, SPA, Phoenix; API ZIP and `--template-path`; `--lucide`, `--no-icons`, presets); E2E harness create + Playwright green.
+- Not done / follow-ups:
+  - The HTTP `timeout` option doesn't abort a hanging request (pre-existing).
+  - `ctx` fields other than `themesData` keep their names (`includeFontAwesome`, `skipInstall`, `appName`, …) — they are reachable from template helpers, so renaming them is a contract change.
+  - `pure-admin-templates` branch `feat/cli-1.4-helper-names` (new helper names) must be published only after CLI 1.4.0.
+
+## Where we were (audit)
 
 - **Naming (casing, file names):** mostly aligned. Problems are verbs (`load*` returning values), names that hold IDs, abbreviations, and inconsistent command names.
 - **Layers:** not present. There are no providers or managers. Every `cmd*` function does I/O, orchestration and the actual work (fs, http, exec, zip) in one body. `cmdCreate` is ~1,100 lines.

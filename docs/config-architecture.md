@@ -1,6 +1,6 @@
 # Configuration Architecture
 
-> Reference doc for future maintainers. Describes how pureadmin reads, merges, and writes its JSON config files. If you're touching `lib/config.js` or any `themes` command, read this first.
+> Reference doc for future maintainers. Describes how pureadmin reads, merges, and writes its JSON config files. If you're touching `lib/shared/providers/config-provider.js` or any `themes` command, read this first.
 
 ## TL;DR
 
@@ -9,19 +9,19 @@ Four config files, two merge strategies, three save targets, one provenance-awar
 ```
                                         ┌──────────────────────┐
 ~/.pureadmin.json (global, base)     →  │                      │
-./pureadmin.json (project, declared) →  │  loadConfig() flat   │  ← what targets, apiKeys,
+./pureadmin.json (project, declared) →  │  getMergedConfig() flat   │  ← what targets, apiKeys,
 ./.pureadmin.json (project, secrets) →  │  merge for top-level │     timeouts, themesDir read
                                         └──────────────────────┘
 
                                         ┌──────────────────────┐
-./pureadmin.json                     →  │  loadProjectConfig() │
+./pureadmin.json                     →  │  getProjectConfig() │
 ./.pureadmin.json                    →  │  layered structure   │  ← what `themes` commands use
 ./pureadmin.lock.json                →  │  + per-theme merge   │
                                         │  + provenance        │
                                         └──────────────────────┘
 ```
 
-`loadConfig()` is for global stuff that any command might need. `loadProjectConfig()` is for theme-specific stuff that only `themes` commands need.
+`getMergedConfig()` is for global stuff that any command might need. `getProjectConfig()` is for theme-specific stuff that only `themes` commands need.
 
 ## The four files
 
@@ -81,7 +81,7 @@ Per-theme fields:
 - `fetched_at` — ISO timestamp of when this entry was last written.
 - `source` — `"remote"` for API-fetched themes, or the source path string for local-path themes. Diagnostic only — `themes install` uses the declared source from `pureadmin.json` / `.pureadmin.json`, not this field.
 
-`_format` is the lockfile schema version. If we ever change the lockfile shape incompatibly, bump this and have `loadProjectConfig` migrate or refuse to read older versions.
+`_format` is the lockfile schema version. If we ever change the lockfile shape incompatibly, bump this and have `getProjectConfig` migrate or refuse to read older versions.
 
 The themes block is sorted alphabetically by slug on save, for stable diffs.
 
@@ -102,11 +102,11 @@ The bare-string shorthand for theme entries works here for backward compatibilit
   }
 }
 ```
-Auto-promoted to `{ "path": "../pure-admin-themes/audi" }` on read by `loadProjectConfig` so callers always see the object form.
+Auto-promoted to `{ "path": "../pure-admin-themes/audi" }` on read by `getProjectConfig` so callers always see the object form.
 
 ## The two load functions
 
-### `loadConfig()` — flat global merge (in `config.js`)
+### `getMergedConfig()` — flat global merge (in `config-provider.js`)
 
 Walks: `~/.pureadmin.json` → walks up from `cwd` looking for the first directory containing either `pureadmin.json` or `.pureadmin.json`, then loads both from that directory.
 
@@ -114,9 +114,9 @@ Returns a single flat object with everything deep-merged, deeper-priority files 
 
 Used by `cli.js` (for `resolveTarget`, `setBaseUrl`, `setTimeouts`, `setExtractor`, `setFsVerbose`) and by every command that reads top-level config (`templates`, `theme-publish`, `profiles`, `create`, `create-interactive`).
 
-**Important:** `loadConfig` does NOT read `pureadmin.lock.json` — the lockfile is only for theme-resolution metadata, not for global settings. If you ever decide to put non-theme metadata in the lockfile, this needs to be revisited.
+**Important:** `getMergedConfig` does NOT read `pureadmin.lock.json` — the lockfile is only for theme-resolution metadata, not for global settings. If you ever decide to put non-theme metadata in the lockfile, this needs to be revisited.
 
-### `loadProjectConfig()` — layered structure with provenance (in `config.js`)
+### `getProjectConfig()` — layered structure with provenance (in `config-provider.js`)
 
 Walks: walks up from `cwd` looking for the first directory containing ANY of `pureadmin.json` / `.pureadmin.json` / `pureadmin.lock.json`. Treats that directory as `projectRoot`. Loads each file (defaulting to empty when absent).
 
@@ -133,7 +133,7 @@ Returns:
 }
 ```
 
-Used **only** by `lib/commands/themes.js`. No other command reads it.
+Used **only** by the themes feature (`lib/features/themes/` — `themes-commands.js`, `themes-manager.js`) and `create` writing a new app's `pureadmin.json`. No other command reads it.
 
 #### The `themes` view
 
@@ -174,14 +174,14 @@ If you ever change this merge call, **read the regression test in `test/config.t
 ```js
 saveBaseConfig(baseFile, baseData)    // writes pureadmin.json
 saveLocalConfig(localFile, localData) // writes .pureadmin.json (no-op if localData is empty)
-saveLockData(lockFile, lockData)      // writes pureadmin.lock.json (sorted, with _format)
+saveLockFile(lockFile, lockData)      // writes pureadmin.lock.json (sorted, with _format)
 ```
 
 There is **no merged save**. The merged blob is never round-tripped through a single save — that was the previous bug. Each layer is written explicitly with the layer-appropriate data.
 
 `saveLocalConfig` skips writing entirely when `localData` is empty (or contains only `{ themes: {} }`). This avoids creating a stale `.pureadmin.json` on disk when a developer clears all their overrides.
 
-`saveLockData` always carries `_format` and sorts theme entries alphabetically by slug.
+`saveLockFile` always carries `_format` and sorts theme entries alphabetically by slug.
 
 ## Save routing per command
 
@@ -207,7 +207,7 @@ ever.
 
 ## Auto-migration: legacy schema → new schema
 
-For backward compatibility with projects that have the old shape (resolved fields like `version` / `content_sha` baked into `pureadmin.json`), `loadProjectConfig` calls `hoistResolvedFieldsToLock` on `baseData` and `stripResolvedFields` on `localData`:
+For backward compatibility with projects that have the old shape (resolved fields like `version` / `content_sha` baked into `pureadmin.json`), `getProjectConfig` calls `hoistResolvedFieldsToLock` on `baseData` and `stripResolvedFields` on `localData`:
 
 1. **`baseData`** — walks every theme entry. If the entry has any of `version` / `content_sha` / `fetched_at`, removes those fields from the entry **in memory only**. Creates a corresponding lockfile entry from the hoisted fields, **only if no lockfile entry already exists** for that slug (the lockfile is more authoritative than a stale inline version field). The `source` field on the new lock entry is set to the entry's `path` if any, else `"remote"`.
 2. **`localData`** — walks every theme entry and **strips** `version` / `content_sha` / `fetched_at` from the entry in memory. Does NOT hoist them anywhere. The lock mirrors `pureadmin.json` exclusively, and a personal override is a runtime overlay that never contributes a lock entry. Legacy projects where someone wrote a `version` into `.pureadmin.json` simply lose it on first read; `themes install` resolves the base declaration fresh from the registry next time.
@@ -224,13 +224,15 @@ Before the auto-promotion, a `.pureadmin.json` entry like `{ "audi": "../path" }
 
 ## API key resolution
 
-This is independent of the project config refactor — it uses `loadConfig()` (the flat merger), not `loadProjectConfig()`. The chain in `lib/commands/templates.js` and `lib/commands/theme-publish.js`:
+This is independent of the project config refactor — it uses `getMergedConfig()` (the flat merger), not `getProjectConfig()`. The chain is `getApiKey(opts)` in `lib/shared/providers/config-provider.js`, used by `themes publish` and `templates publish`:
 
 ```
 opts.apiKey                      ← --api-key flag, or stashed by cli.js from resolveTarget()
+  || PUREADMIN_API_KEY env var
   || config.apiKey               ← top-level merged config (any of the JSON files, deepest wins)
-  || PUREADMIN_API_KEY env var   ← fallback
 ```
+
+With none set, `getApiKey` throws with setup instructions (before anything is packed).
 
 `resolveTarget(opts.server)` (called by `cli.js` before any command runs) resolves a target name (`--server production`) or raw URL into `{ url, apiKey, source }`. The apiKey there comes from `config.targets[name].apiKey`. If a target is resolved and has an apiKey, `cli.js` stashes it on `opts.apiKey` so commands can read it.
 
@@ -244,7 +246,7 @@ Where to put an apiKey:
 
 If you add a new top-level field (like a new global preference), follow the existing `themesDir` pattern:
 
-1. It's automatically picked up by both `loadConfig()` (for top-level reads anywhere) and `loadProjectConfig().data` (for project-scoped reads).
+1. It's automatically picked up by both `getMergedConfig()` (for top-level reads anywhere) and `getProjectConfig().data` (for project-scoped reads).
 2. If a command needs to write it, route through `saveBaseConfig(proj.baseFile, proj.baseData)` after mutating `proj.baseData`.
 3. Don't put it in the lockfile unless it's specifically about resolved theme metadata.
 
@@ -253,22 +255,22 @@ If you add a new top-level field (like a new global preference), follow the exis
 Decide whether the new field is a **declaration** (intent) or a **resolution** (machine state):
 
 - **Declaration** (e.g. "this theme has its own custom CSS variants enabled") → goes into `pureadmin.json` (or `.pureadmin.json` for per-developer). Read from `proj.themes[slug]` (it'll be merged in from the layer it lives in).
-- **Resolution** (e.g. "the file size of the last download") → goes into `pureadmin.lock.json`. Read from `proj.themes[slug]` (the lock fields are merged in). Write by mutating `proj.lockData.themes[slug]` and calling `saveLockData`.
+- **Resolution** (e.g. "the file size of the last download") → goes into `pureadmin.lock.json`. Read from `proj.themes[slug]` (the lock fields are merged in). Write by mutating `proj.lockData.themes[slug]` and calling `saveLockFile`.
 
 If unsure, ask: "would two developers on the same project want different values for this?" Yes → local override. "Is this the result of a successful command run?" Yes → lockfile. Otherwise → base declarations.
 
 ## Tests
 
 `test/config.test.js` — unit tests covering:
-- `tryLoadJson` / `TOOL_VERSION` basics.
+- `getOptionalJsonFile` / `TOOL_VERSION` basics.
 - Bare-string promotion in `.pureadmin.json` doesn't corrupt anything.
 - Merged themes view exposes the promoted path with correct `_layers` provenance.
 - **`saveBaseConfig` does NOT leak local overrides into `pureadmin.json`** (the regression test for the entire refactor).
-- `saveLockData` writes resolved fields only into the lockfile, not into the base file.
+- `saveLockFile` writes resolved fields only into the lockfile, not into the base file.
 - `saveLocalConfig` is a no-op when localData is empty (avoids stale `.pureadmin.json`).
 - Lockfile entries are sorted alphabetically by slug.
 
-If you change `loadProjectConfig` or any of the save functions, run these and add new tests for any new behavior.
+If you change `getProjectConfig` or any of the save functions, run these and add new tests for any new behavior.
 
 ## Common gotchas
 

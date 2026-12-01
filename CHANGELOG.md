@@ -101,6 +101,23 @@
 - Theme names/versions for the generated app fall back to defaults only when pureadmin.io can't be
   reached; other errors are reported.
 
+### Changed — template helper API names (old names still work)
+
+- Template helpers: `helpers.getSidebarItems` / `getNavbarItems` / `getProfileItems` / `getBrand` /
+  `getFooter` / `getThemeOptions` / `getCreateSummary` (were `collect*`), `resolveFontAwesome` /
+  `resolveHeroicons` (were `resolveFA` / `resolveHero`), and `ctx.themes` (was `ctx.themesData`).
+- The old names remain as **deprecated aliases** — templates written for 1.3 work unchanged. They will
+  be removed in a later release. Templates using the new names need CLI ≥ 1.4.0.
+
+### Internal — layout and naming (Bliss Framework)
+
+- Code lives in `lib/features/{apps,themes,templates,profiles}/` and `lib/shared/{providers,helpers}/`;
+  `lib/commands.js` → `lib/command-definitions.js` (data) + `lib/help.js` (rendering). See
+  `CLAUDE.md` → "Repository Structure".
+- `*-commands.js` export plain verbs (`themesCommands.install`) instead of `cmd*` functions; verbs follow
+  the Bliss registry (`get*` returns data, `load*` fills state, `fetch*` is raw transport, `check*`
+  inspects); no abbreviations; constant maps in SCREAMING_SNAKE.
+
 ### Internal — managers (commands no longer call commands)
 
 - `create` is a 47-line command over `lib/features/apps/` — `apps-manager` (the pipeline),
