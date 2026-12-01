@@ -74,6 +74,26 @@
 - **`themes pack` fails when a theme can't be packed** (no CSS, undeclared JS, asset manifest errors),
   so `themes publish` stops instead of uploading the themes that did pack and reporting a missing ZIP.
 
+### Fixed — publish could print the API key
+
+- **A failed upload printed the full curl command, including `Authorization: Bearer <key>`** (with
+  `--verbose` in 1.3.4). Upload errors now show curl's exit code and stderr only.
+
+### Changed — publish uploads exactly what pack produced
+
+- `themes publish` / `templates publish` upload the ZIPs `pack` just wrote, instead of finding the
+  themes again and reconstructing the ZIP names. `themes pack` / `templates pack` with an unknown
+  name now fail up front (`Theme "x" not found. Available: …`), like `build`, `validate` and `lint`.
+
+### Internal — shared providers and helpers
+
+- New `lib/shared/`: `providers/` (files, archives, workspaces, uploads), `helpers/` (version, color,
+  CSS), `publish-packages.js` (the upload loop both publish commands share) and `constants.js`.
+  `lib/helpers/files.js` and `lib/helpers/upload.js` are gone. Theme/template discovery (8 copies),
+  directory walking (3), ZIP creation (2), the upload loop (2) and API-key lookup (2) each exist once.
+- The http and uploads providers no longer call version-check; `cli.js` connects them and prints the
+  update nudge.
+
 ## [1.3.4] - 2026-05-12
 
 ### Fixed — `--llm` reference and `help` output inconsistencies
