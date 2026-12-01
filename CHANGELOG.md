@@ -85,6 +85,32 @@
   themes again and reconstructing the ZIP names. `themes pack` / `templates pack` with an unknown
   name now fail up front (`Theme "x" not found. Available: …`), like `build`, `validate` and `lint`.
 
+### Fixed — `themes add`
+
+- **`themes add` installed the absolute latest version but locked the core-compatible one.** It now
+  downloads exactly the version it records in `pureadmin.lock.json`.
+- **A theme that could not be added was skipped silently** (exit 0). The others are still added, then
+  the command exits 1 listing the failures. `--path` errors (missing path, no `theme.json`, slug
+  mismatch) exit 1 too.
+
+### Changed — `create`
+
+- `help create` lists `--heroicons`, `--no-icons`, `--default-mode` and `--default-variant`, which
+  `create` already accepted.
+- The downloaded template's temp folder is removed also when `create` fails.
+- Theme names/versions for the generated app fall back to defaults only when pureadmin.io can't be
+  reached; other errors are reported.
+
+### Internal — managers (commands no longer call commands)
+
+- `create` is a 47-line command over `lib/features/apps/` — `apps-manager` (the pipeline),
+  `app-settings-mappers`, and providers for template sources, scaffolding, recipe steps and app
+  files. Generated apps are byte-identical to before.
+- `themes install` / `create` share `features/themes/themes-manager.installThemes` (no more
+  `process.chdir`); build/pack/publish go through `theme-packaging-manager` and
+  `templates-packaging-manager`.
+- Arguments are parsed from the flag definitions in `lib/commands.js` (was a hard-coded list).
+
 ### Internal — shared providers and helpers
 
 - New `lib/shared/`: `providers/` (files, archives, workspaces, uploads), `helpers/` (version, color,
