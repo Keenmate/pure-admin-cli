@@ -21,3 +21,22 @@ describe('uploadFile', () => {
     }
   });
 });
+
+const { parseCurlIncluded } = require('../lib/shared/providers/uploads-provider');
+
+describe('parseCurlIncluded', () => {
+  it('reads status, headers and body', () => {
+    const r = parseCurlIncluded('HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nX-Pureadmin-Cli-Max-Compat: 1.4.x\r\n\r\n{"status":"updated"}');
+    assert.strictEqual(r.status, 200);
+    assert.strictEqual(r.headers['x-pureadmin-cli-max-compat'], '1.4.x');
+    assert.strictEqual(r.body, '{"status":"updated"}');
+  });
+
+  it('skips the 100 Continue curl prints before the real response', () => {
+    const raw = 'HTTP/1.1 100 Continue\r\n\r\nHTTP/1.1 200 OK\r\nX-Pureadmin-Server-Version: 2.0.0\r\n\r\n{"status":"unchanged"}';
+    const r = parseCurlIncluded(raw);
+    assert.strictEqual(r.status, 200);
+    assert.strictEqual(r.headers['x-pureadmin-server-version'], '2.0.0');
+    assert.strictEqual(r.body, '{"status":"unchanged"}');
+  });
+});
