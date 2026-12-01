@@ -13,6 +13,13 @@ describe('compareVersions', () => {
     assert.strictEqual(compareVersions('1.2.0', '1.10.0'), -1);
   });
 
+  it('ignores the prerelease suffix (an rc is checked as its release)', () => {
+    // max-compat for 1.4.0-rc01: 1.3.x refuses it, 1.4.x and 1.4.0 accept it
+    assert.strictEqual(compareVersions('1.4.0-rc01', '1.3.x'), 1);
+    assert.strictEqual(compareVersions('1.4.0-rc01', '1.4.x'), 0);
+    assert.strictEqual(compareVersions('1.4.0-rc01', '1.4.0'), 0);
+  });
+
   it('treats x/* as wildcard segments', () => {
     // Within 1.2.* range — any patch matches the bound
     assert.strictEqual(compareVersions('1.2.0', '1.2.x'), 0);
