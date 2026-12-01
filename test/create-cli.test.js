@@ -16,6 +16,7 @@ const helperSource = `
 module.exports = {
   prepare(ctx, helpers) {
     helpers.setAppName(ctx);
+    helpers.setAppIdSnake(ctx);
     ctx.placeholders.GREETING = 'hello';
   },
   prepareLate(ctx, helpers) {
@@ -41,6 +42,8 @@ const templateFiles = {
     'icon: __ICON:rocket__',
     '',
   ].join('\n'),
+  // A placeholder in a folder name, and per-file icon imports
+  'template/src/__APP_ID_SNAKE__/Nav.svelte': '<script>\n\t__EXTRA_IMPORTS__\n</script>\n__ICON:rocket__\n',
   // data-pa blocks are stripped in source files (.html, .svelte, …), not .md
   'template/index.html': [
     '<main>',
@@ -118,6 +121,18 @@ describe('create from the template ZIP', () => {
     assert.deepStrictEqual(JSON.parse(fs.readFileSync(path.join(appDir, 'pureadmin.json'), 'utf-8')).themes, { audi: {} });
     assert.ok(fs.existsSync(path.join(appDir, 'static/themes/audi/dist/audi.css')));
     assert.deepStrictEqual(left, [], 'the downloaded template is removed');
+  });
+
+  it('renames placeholder folders; Lucide adds per-file imports, FontAwesome none', async () => {
+    const fa = await create('mini');
+    assert.strictEqual(fa.status, 0, fa.stderr);
+    const faNav = fs.readFileSync(path.join(fa.workDir, 'my-app', 'src', 'my_app', 'Nav.svelte'), 'utf-8');
+    assert.strictEqual(faNav, '<script>\n</script>\n<i class="fa-solid fa-rocket"></i>\n');
+
+    const lucide = await runCli(['create', 'my-app', '--template', 'mini', '--themes', 'audi', '--no-install', '--lucide'], { server: stub.url });
+    assert.strictEqual(lucide.status, 0, lucide.stderr);
+    const lucideNav = fs.readFileSync(path.join(lucide.workDir, 'my-app', 'src', 'my_app', 'Nav.svelte'), 'utf-8');
+    assert.strictEqual(lucideNav, "<script>\n\timport Rocket from '@lucide/svelte/icons/rocket';\n</script>\n<Rocket size={18} />\n");
   });
 
   it('keeps the template contract: ctx.themesData and helpers.collect* still work', async () => {
