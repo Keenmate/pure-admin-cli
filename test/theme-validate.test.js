@@ -105,3 +105,36 @@ describe('checkThemePackage', () => {
     assert.ok(!errors.some(e => /unresolved/.test(e)));
   });
 });
+
+describe('checkThemePackage — required pure-css 2.0 tokens', () => {
+  const required = [
+    '--pc-border-radius', '--pc-border-radius-sm', '--pc-border-radius-lg',
+    '--pc-primary-color', '--pc-primary-color-hover',
+    '--pc-text-color-1', '--pc-text-color-2', '--pc-main-bg', '--pc-page-bg',
+    '--pa-btn-secondary-outline-color', '--pc-border-color',
+  ];
+  const palette = n => Array.from({ length: n }, (_, i) => `--pc-palette-${i + 1}: #000;`).join(' ');
+  const cssWith = (names, slots = 9) => `:root { ${names.map(n => `${n}: #000;`).join(' ')} ${palette(slots)} }`;
+  const missing = errors => errors.filter(e => / missing$|none defined/.test(e));
+
+  it('a theme with every required token has no missing-token errors', () => {
+    const { dir, theme } = makeTheme();
+    assert.deepStrictEqual(missing(checkThemePackage(cssWith(required), dir, theme).errors), []);
+  });
+
+  it('the pre-2.0 accent names do not satisfy --pc-primary-color', () => {
+    const { dir, theme } = makeTheme();
+    const old = required.filter(n => !n.startsWith('--pc-primary')).concat('--pc-accent', '--pc-accent-hover');
+    assert.deepStrictEqual(missing(checkThemePackage(cssWith(old), dir, theme).errors),
+      ['--pc-primary-color missing', '--pc-primary-color-hover missing']);
+  });
+
+  it('no palette slot is an error; some missing slots is a warning', () => {
+    const { dir, theme } = makeTheme();
+    const none = checkThemePackage(cssWith(required, 0).replace(/--pc-palette/g, '--pc-color'), dir, theme);
+    assert.deepStrictEqual(missing(none.errors), ['--pc-palette-{1-9} none defined']);
+    const some = checkThemePackage(cssWith(required, 7), dir, theme);
+    assert.deepStrictEqual(missing(some.errors), []);
+    assert.ok(some.warnings.includes('palette slots missing: 8, 9'), some.warnings.join('; '));
+  });
+});
