@@ -4,7 +4,8 @@ const fs = require('fs');
 const path = require('path');
 const os = require('os');
 
-const { copyDirSync, setExtractor } = require('../lib/helpers/files');
+const { copyDirSync } = require('../lib/shared/providers/files-provider');
+const { setExtractor } = require('../lib/shared/providers/archives-provider');
 
 describe('copyDirSync', () => {
   let tmpDir;
@@ -61,5 +62,27 @@ describe('setExtractor', () => {
     assert.doesNotThrow(() => setExtractor(undefined));
     assert.doesNotThrow(() => setExtractor(null));
     assert.doesNotThrow(() => setExtractor(''));
+  });
+});
+
+describe('getFiles', () => {
+  const { getFiles } = require('../lib/shared/providers/files-provider');
+
+  it('lists files recursively with posix relative paths, no directory entries', () => {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'pureadmin-getfiles-'));
+    try {
+      fs.mkdirSync(path.join(root, 'a', 'b'), { recursive: true });
+      fs.writeFileSync(path.join(root, 'top.txt'), '1');
+      fs.writeFileSync(path.join(root, 'a', 'b', 'deep.scss'), '2');
+      const files = getFiles(root);
+      assert.deepStrictEqual(files.map(f => f.relativePath).sort(), ['a/b/deep.scss', 'top.txt']);
+      assert.ok(files.every(f => path.isAbsolute(f.path) && fs.existsSync(f.path)));
+    } finally {
+      fs.rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  it('returns [] for a missing directory', () => {
+    assert.deepStrictEqual(getFiles(path.join(os.tmpdir(), 'pureadmin-does-not-exist-xyz')), []);
   });
 });
