@@ -99,6 +99,7 @@ If `WIP_VERSION` ≠ `NEW_VERSION` (e.g. the WIP is `X.Y.Z-rcN` but the user ask
   - **Baseline:** the last version on npm (`npm view @keenmate/pureadmin versions`) — except for `release` (a final after rcs), whose notes are a **consolidated guide from the previous final**, written fresh, linking the rc notes. Fold in any version that never reached npm and say so.
   - Draft from the CHANGELOG sections between the baseline and `NEW_VERSION`: every Removed / breaking Changed entry gets a Breaking-changes `###` **and** an Upgrade-checklist item.
   - Show the draft, ask (a) insert as-is, (b) edit, or (c) abort; write the file only on approval.
+- **Server compatibility (per-repo).** Run `curl -sI https://pureadmin.io/api/themes | grep -i x-pureadmin-cli-max-compat`. The CLI hard-fails against any server whose max-compat is lower than its own version (prerelease suffixes are ignored, so `1.4.0-rc01` needs `1.4.x` or higher). If NEW_VERSION isn't covered, stop: the server's `max_compat` (`../pure-admin-io/config/config.exs` → `:cli_compat`, or the `PUREADMIN_CLI_MAX_COMPAT` env var) must be raised and deployed **before** this version is published — otherwise every user of it gets "this CLI is newer than the highest CLI it understands".
 - **Template contract (per-repo).** If the WIP section renames anything templates use (`ctx.*` fields, `helpers.*` functions, `prepare` / `prepareLate` / `operations` — see `CLAUDE.md` → "Template contract"), confirm the old name is still exported as a deprecated alias. A rename without an alias breaks every published template for users of this version; stop and report.
 
 ### 2. Bump version (if needed) [canonical]
@@ -253,4 +254,4 @@ Report back with:
 Mention in the report:
 
 - Templates that need this CLI version (CHANGELOG entries in `../pure-admin-templates` saying "requires `@keenmate/pureadmin` ≥ NEW_VERSION") can be published now — before this, users of the previous CLI would get a template it can't run.
-- pureadmin.io advertises the newest CLI to older ones (the `X-Pureadmin-Cli-Latest` header behind the update nudge) — for a stable release, update the server's advertised version so 1.x users see the nudge.
+- pureadmin.io advertises the newest CLI to older ones (`latest` in `../pure-admin-io/config/config.exs` → `:cli_compat`, the `X-Pureadmin-Cli-Latest` header behind the update nudge) — for a stable release, bump it so older CLIs see the nudge. (`max_compat` had to cover this version already — step 1.)
