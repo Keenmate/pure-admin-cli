@@ -1,10 +1,16 @@
-const { describe, it } = require('node:test');
+const { describe, it, after } = require('node:test');
 const assert = require('node:assert');
-const { execSync } = require('child_process');
+const { execSync, spawnSync } = require('child_process');
+const fs = require('fs');
+const os = require('os');
 const path = require('path');
 
 const CLI = path.join(__dirname, '..', 'bin', 'pureadmin.js');
-const run = (args) => execSync(`node "${CLI}" ${args}`, { encoding: 'utf-8', timeout: 10000 });
+const run = (args, cwd) => execSync(`node "${CLI}" ${args}`, { encoding: 'utf-8', timeout: 10000, cwd });
+
+// `create` tests run here, not in the repo root, so generated apps don't land in the repo.
+const scratchDir = fs.mkdtempSync(path.join(os.tmpdir(), 'pureadmin-cli-scratch-'));
+after(() => fs.rmSync(scratchDir, { recursive: true, force: true }));
 
 describe('CLI', () => {
   it('--version prints version', () => {
@@ -37,7 +43,7 @@ describe('CLI', () => {
     // After template features are loaded, the CLI validates that every
     // passthrough flag matches a declared feature. Bogus flags error.
     try {
-      run('create tmp-flag-test --bogus-flag');
+      run('create tmp-flag-test --bogus-flag', scratchDir);
       assert.fail('should have thrown');
     } catch (err) {
       const output = (err.stdout || '') + (err.stderr || '');
@@ -180,7 +186,7 @@ describe('CLI', () => {
   it('create with name but no server still runs', () => {
     // create with a name works (will fail at template fetch, but doesn't error on arg parsing)
     try {
-      run('create test-cli-check --no-build --no-install --server http://127.0.0.1:1');
+      run('create test-cli-check --no-build --no-install --server http://127.0.0.1:1', scratchDir);
     } catch {
       // Expected to fail (no server), but shouldn't fail on arg parsing
     }
@@ -190,10 +196,6 @@ describe('CLI', () => {
 // ── Exit codes and user-config safety ──
 // Each test runs the CLI with HOME pointed at a temp dir, so the real
 // ~/.pureadmin.json is never read or written.
-const { spawnSync } = require('child_process');
-const fs = require('fs');
-const os = require('os');
-const { after } = require('node:test');
 
 const sandboxes = [];
 after(() => { for (const dir of sandboxes) fs.rmSync(dir, { recursive: true, force: true }); });
